@@ -1,7 +1,7 @@
 Package: MRStdCRT
 Type: Package
 Title: Model-Robust Standardization in Cluster-Randomized Trials
-Version: 0.1.1
+Version: 0.1.2
 Authors@R: c(
     person(given = "Jiaqi",    family = "Tong",  role = "aut"),
     person(given = "Changjun", family = "Li",    role = c("aut","cre"),
@@ -23,7 +23,6 @@ BugReports: https://github.com/deckardt98/MRStdCRT/issues
 Suggests: knitr, rmarkdown
 RoxygenNote: 7.3.2
 NeedsCompilation: no
-Packaged: 2025-11-07 00:42:23 UTC; HP
 Author: Jiaqi Tong [aut],
   Changjun Li [aut, cre],
   Xi Fang [aut],
@@ -31,5 +30,6 @@ Author: Jiaqi Tong [aut],
   Bingkai Wang [aut],
   Fan Li [aut]
 Maintainer: Changjun Li <changjun.li@yale.edu>
+Packaged: 2026-10-08 00:04:13 UTC; lichangjun
 Repository: CRAN
-Date/Publication: 2025-11-11 21:40:18 UTC
+Date/Publication: 2026-10-08 02:20:02 UTC

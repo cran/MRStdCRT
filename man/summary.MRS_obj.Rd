@@ -18,8 +18,9 @@ Invisibly returns the original \code{MRS_obj} object,
   \itemize{
     \item Fitting \code{method} and \code{family},
     \item Number of clusters and cluster sizes,
-    \item A three-column table (Estimate, SE, 95\% CI) with rownames
-          \code{c-ATE} and \code{i-ATE},
+    \item A four-column table (Estimate, SE, CI, p-value) with rownames
+          \code{c-ATE} and \code{i-ATE}. The confidence level is
+          \eqn{100(1-\alpha)\%}, using the \code{alpha} stored in the fit,
     \item The NICS test statistic and p-value.
   }
 }

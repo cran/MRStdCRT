@@ -343,10 +343,10 @@ code > span.er { color: #a61717; background-color: #e3d2d2; }
 
 <div id="introduction" class="section level1">
 <h1>Introduction</h1>
-<p>The `MRStdCRT`` package provides tools for computing the model-robust
-standardization estimator with jackknife variance estimator for the
-cluster average treatment effect(c-ATE) and individual average treatment
-effect(i-ATE) in clustered randomized trials (CRTs).</p>
+<p>The <code>MRStdCRT</code> package provides tools for computing the
+model-robust standardization estimator with jackknife variance estimator
+for the cluster average treatment effect(c-ATE) and individual average
+treatment effect(i-ATE) in clustered randomized trials (CRTs).</p>
 </div>
 <div id="model-robust-standardization" class="section level1">
 <h1>Model robust standardization</h1>
@@ -373,11 +373,11 @@ each cluster to the target estimand, and can be at most a function of
 the cluster size <span class="math inline">\(N_i\)</span>, or additional
 cluster-level covariates <span class="math inline">\(\boldsymbol{H}_i\)</span>. In CRTs, two typical
 estimands of interest arise from different specifications of <span class="math inline">\(\omega_i\)</span>. First, setting <span class="math inline">\(\omega_i=1\)</span> gives each cluster equal
-weight and leads to the , <span class="math inline">\(\Delta_C=f(\mu_C(1),\mu_C(0))\)</span>, with <span class="math display">\[\begin{align*}
+weight and leads to the <em>cluster-average treatment effect</em>, <span class="math inline">\(\Delta_C=f(\mu_C(1),\mu_C(0))\)</span>, with <span class="math display">\[\begin{align*}
 \mu_C(a)=E\left(\frac{\sum_{j=1}^{N_i}Y_{ij}(a)}{N_i}\right).
 \end{align*}\]</span> Second, setting <span class="math inline">\(\omega_i=N_i\)</span> gives equal weight to each
 individual in the study regardless of their cluster membership and leads
-to the , <span class="math inline">\(\Delta_I=f(\mu_I(1),\mu_I(0))\)</span>, with <span class="math display">\[\begin{align*}
+to the <em>individual-average treatment effect</em>, <span class="math inline">\(\Delta_I=f(\mu_I(1),\mu_I(0))\)</span>, with <span class="math display">\[\begin{align*}
 \mu_I(a)=\frac{E\left(\sum_{j=1}^{N_i}Y_{ij}(a)\right)}{E(N_i)}.
 \end{align*}\]</span> Under the general setup, the average potential
 outcomes can be estimated by <span class="math display">\[\begin{align*}
@@ -386,10 +386,10 @@ outcomes can be estimated by <span class="math display">\[\begin{align*}
 prediction}}+\underbrace{\frac{I(A_i=a)\left(\overline{Y}_i-\widehat{E}(\overline{Y}_{i}|A_i=a,\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)\right)}{\pi(\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)^a\left(1-\pi(\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)\right)^{1-a}}}_{\text{weighted
 cluster-level residual}}\right\},
 \end{align*}\]</span> where <span class="math inline">\(\omega_{+}=\sum_{i=1}^m \omega_i\)</span> is the
-sum of weights across clusters, <span class="math inline">\(\pi(\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)=P(A_i=a|\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)\)</span>
-is the conditional randomization probability of each cluster given
-baseline information, and <span class="math inline">\(\widehat{E}(\overline{Y}_{i}|A_i=a,\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)\)</span>
-is the conditional mean of the cluster average outcome, <span class="math inline">\(\overline{Y_i}=N_i^{-1}\sum_{i=1}^{N_i}Y_{ij}\)</span>,
+sum of weights across clusters, <span class="math inline">\(\pi(\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)=P(A_i=1|\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)\)</span>
+is the conditional probability that each cluster is assigned to
+treatment given baseline information, and <span class="math inline">\(\widehat{E}(\overline{Y}_{i}|A_i=a,\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)\)</span>
+is the conditional mean of the cluster average outcome, <span class="math inline">\(\overline{Y_i}=N_i^{-1}\sum_{j=1}^{N_i}Y_{ij}\)</span>,
 given baseline covariates and cluster size, which could be estimated via
 any sensible outcome regression model.</p>
 </div>
@@ -430,29 +430,54 @@ output provides:</p>
 <li>The outcome regression model used.</li>
 </ul>
 <p>User can call the <code>MRStdCRT_fit</code> function as follows:</p>
-<p><code>MRStdCRT_fit &lt;- function(formula, data, clus_id, trt, prob, method,family,corstr,scale, jack, alpha)</code></p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">MRStdCRT_fit</span>(</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>  formula, data, cluster, trt, <span class="at">trtprob =</span> <span class="fu">rep</span>(<span class="fl">0.5</span>, <span class="fu">nrow</span>(data)),</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>  method, <span class="at">family =</span> <span class="fu">gaussian</span>(<span class="at">link =</span> <span class="st">&quot;identity&quot;</span>), corstr, scale,</span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>  <span class="at">alpha =</span> <span class="fl">0.05</span></span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a>)</span></code></pre></div>
 <p>with the following arguments:</p>
 <ul>
-<li><code>formula</code>: The model formula for the outcome
-regression.</li>
+<li><code>formula</code>: The outcome regression formula, with a single
+untransformed response column and an intercept. Supported terms are
+untransformed covariate main effects and treatment-by-covariate
+interactions, as described below.</li>
 <li><code>data</code>: The dataset being analyzed.</li>
-<li><code>cluster</code>: The identifier for the clusters.</li>
-<li><code>trt</code>: The treatment variable.</li>
-<li><code>trtprob</code>: The vector of treatment probabilities for each
-cluster. If NULL, the probability will be calculated.</li>
+<li><code>cluster</code>: The column name of the cluster identifier.
+Cluster IDs must not be missing.</li>
+<li><code>trt</code>: The column name of the treatment variable. Values
+must be numeric or logical 0/1, without missing values, and constant
+within each cluster.</li>
+<li><code>trtprob</code>: A numeric row-level or cluster-level vector of
+probabilities of assignment to treatment, <span class="math inline">\(P(A_i=1)\)</span>. Values must be finite, strictly
+between 0 and 1, and constant within each cluster. If <code>NULL</code>,
+a common probability is estimated as the proportion of clusters assigned
+to treatment, giving each cluster one vote. This probability is
+re-estimated in each jackknife sample. Use known probabilities from the
+randomization design when available.</li>
 <li><code>method</code>: The method used for outcome regression model
 fitting, i.e. “GLM”, “LMM”, “GEE”, “GLMM”.</li>
 <li><code>family</code>: The distributional family for the outcome model
 (default is <code>gaussian(link=&quot;identity&quot;)</code>).</li>
-<li><code>corstr</code>: The correlation structure used in GEE or
-GLMM.</li>
+<li><code>corstr</code>: The working correlation structure used in
+GEE.</li>
 <li><code>scale</code>: The scale of estimand including risk difference
-(RD), risk ratio (RR), and odds ratio (RR).</li>
-<li><code>jack</code>: Categorical variable for jackknife variance
-estimator (default is 1, i.e., the standard jackknife variance
-estimator).</li>
+(RD), risk ratio (RR), and odds ratio (OR).</li>
 <li><code>alpha</code>: The significance level (default is 0.05).</li>
 </ul>
+<p>The treatment main effect is added automatically. Each interaction
+must involve treatment and a single covariate, and that covariate must
+also appear as a main effect. For example, with <code>trt = &quot;A&quot;</code>,
+both <code>y ~ x + A:x</code> and <code>y ~ A * x</code> are supported.
+Transformations inside the formula, interactions between covariates,
+higher-order interactions, dot notation (<code>.</code>), no-intercept
+formulas, and term subtraction are not supported. To include a
+transformed covariate, first create a separate column and then refer to
+that column in the formula:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>data<span class="sc">$</span>x_sq <span class="ot">&lt;-</span> data<span class="sc">$</span>x<span class="sc">^</span><span class="dv">2</span></span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>formula <span class="ot">&lt;-</span> y <span class="sc">~</span> x <span class="sc">+</span> x_sq</span></code></pre></div>
+<p><code>summary()</code> displays Estimate, SE, CI, and p-value for
+both estimands. The displayed confidence level is <span class="math inline">\(100(1-\alpha)\%\)</span>, using the
+<code>alpha</code> specified in <code>MRStdCRT_fit()</code>.</p>
 </div>
 </div>
 <div id="illustrative-example-with-ppact-data-sets" class="section level1">
@@ -467,76 +492,111 @@ treatment effect (i-ATE) using the marginal model fitted by generalized
 estimating equation (GEE).</p>
 <div id="step-1-prepare-the-treatment-assignment-probabilities" class="section level3">
 <h3>Step 1: Prepare the Treatment Assignment Probabilities</h3>
-<p>Before fitting the model, user needs to calculate the probabilities
-of treatment assignment for each cluster, which is either known by
-design (e.g., simple randomization and pair-matched randomization) or
-estimated properly under covariate-constrained randomization. See
-Section 3.2 in the main manuscript for more information.</p>
-<p>For example, one can estimate the treatment assignment probabilities
-as follows:</p>
-<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(MRStdCRT)</span>
-<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="fu">data</span>(ppact)</span>
-<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a></span>
-<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>ppact_prob <span class="ot">&lt;-</span> ppact <span class="sc">%&gt;%</span></span>
-<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a>  <span class="fu">group_by</span>(CLUST) <span class="sc">%&gt;%</span></span>
-<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">first_trt =</span> <span class="fu">first</span>(INTERVENTION)) <span class="sc">%&gt;%</span></span>
-<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a>  <span class="fu">ungroup</span>() <span class="sc">%&gt;%</span></span>
-<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">prob_A_1 =</span> <span class="fu">mean</span>(first_trt <span class="sc">==</span> <span class="dv">1</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),  <span class="co"># Proportion trt = 1</span></span>
-<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a>         <span class="at">prob_A_0 =</span> <span class="fu">mean</span>(first_trt <span class="sc">==</span> <span class="dv">0</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)) <span class="sc">%&gt;%</span></span>
-<span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">assigned_value =</span> <span class="fu">ifelse</span>(INTERVENTION <span class="sc">==</span> <span class="dv">1</span>, prob_A_1, prob_A_0))</span>
-<span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a></span>
-<span id="cb1-12"><a href="#cb1-12" tabindex="-1"></a>prob <span class="ot">&lt;-</span> ppact_prob<span class="sc">$</span>assigned_value</span></code></pre></div>
+<p>Before fitting the model, specify each cluster’s probability of
+assignment to treatment, <span class="math inline">\(P(A_i=1)\)</span>,
+regardless of its observed treatment assignment. Use known probabilities
+from the randomization design when available. For illustration, the
+following analysis uses a known probability of 0.5 for every cluster.
+See Section 3.2 in the main manuscript for details on randomization
+probabilities under other designs.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">library</span>(MRStdCRT)</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span></code></pre></div>
+<pre><code>## 
+## Attaching package: &#39;dplyr&#39;</code></pre>
+<pre><code>## The following objects are masked from &#39;package:stats&#39;:
+## 
+##     filter, lag</code></pre>
+<pre><code>## The following objects are masked from &#39;package:base&#39;:
+## 
+##     intersect, setdiff, setequal, union</code></pre>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="fu">data</span>(ppact)</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>prob <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="fl">0.5</span>, <span class="fu">nrow</span>(ppact))</span></code></pre></div>
+<p>When estimating a common treatment probability is appropriate,
+<code>trtprob = NULL</code> calculates the proportion of treated
+clusters. The following code shows the same calculation explicitly;
+individuals in larger clusters do not receive extra weight in this
+calculation.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>cluster_assignments <span class="ot">&lt;-</span> ppact <span class="sc">%&gt;%</span></span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>  <span class="fu">distinct</span>(CLUST, INTERVENTION)</span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>estimated_prob <span class="ot">&lt;-</span> <span class="fu">rep</span>(</span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>  <span class="fu">mean</span>(cluster_assignments<span class="sc">$</span>INTERVENTION <span class="sc">==</span> <span class="dv">1</span>),</span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a>  <span class="fu">nrow</span>(ppact)</span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a>)</span></code></pre></div>
 <p>As another example, the following hypothetical treatment probability
 vector represents a blocked CRT with three blocks, assigned
 probabilities of 0.3, 0.5, and 0.6, respectively.</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>clusters <span class="ot">&lt;-</span> <span class="fu">sort</span>(<span class="fu">unique</span>(ppact<span class="sc">$</span>CLUST))</span>
-<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>n_clusters <span class="ot">&lt;-</span> <span class="fu">length</span>(clusters) </span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>block_info <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  <span class="at">CLUST =</span> clusters</span>
-<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>) <span class="sc">%&gt;%</span></span>
-<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>    <span class="co"># Create a &#39;block&#39; identifier for each cluster</span></span>
-<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>    <span class="at">block =</span> <span class="fu">case_when</span>(</span>
-<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>      <span class="fu">row_number</span>() <span class="sc">&lt;=</span> <span class="dv">25</span> <span class="sc">~</span> <span class="dv">1</span>,</span>
-<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>      <span class="fu">row_number</span>() <span class="sc">&lt;=</span> <span class="dv">66</span> <span class="sc">~</span> <span class="dv">2</span>,</span>
-<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a>      <span class="cn">TRUE</span> <span class="sc">~</span> <span class="dv">3</span></span>
-<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a>    )</span>
-<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
-<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a>    <span class="co"># Assign the desired hypothetical treatment probability to each block</span></span>
-<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a>    <span class="at">hypothetical_prob =</span> <span class="fu">case_when</span>(</span>
-<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a>      block <span class="sc">==</span> <span class="dv">1</span> <span class="sc">~</span> <span class="fl">0.3</span>,</span>
-<span id="cb2-18"><a href="#cb2-18" tabindex="-1"></a>      block <span class="sc">==</span> <span class="dv">2</span> <span class="sc">~</span> <span class="fl">0.5</span>,</span>
-<span id="cb2-19"><a href="#cb2-19" tabindex="-1"></a>      block <span class="sc">==</span> <span class="dv">3</span> <span class="sc">~</span> <span class="fl">0.6</span></span>
-<span id="cb2-20"><a href="#cb2-20" tabindex="-1"></a>    )</span>
-<span id="cb2-21"><a href="#cb2-21" tabindex="-1"></a>  )</span>
-<span id="cb2-22"><a href="#cb2-22" tabindex="-1"></a>prob_lookup <span class="ot">&lt;-</span> <span class="fu">setNames</span>(block_info<span class="sc">$</span>hypothetical_prob, block_info<span class="sc">$</span>CLUST)</span>
-<span id="cb2-23"><a href="#cb2-23" tabindex="-1"></a>probs_vector <span class="ot">&lt;-</span> prob_lookup[<span class="fu">as.character</span>(ppact<span class="sc">$</span>CLUST)]</span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>clusters <span class="ot">&lt;-</span> <span class="fu">sort</span>(<span class="fu">unique</span>(ppact<span class="sc">$</span>CLUST))</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>n_clusters <span class="ot">&lt;-</span> <span class="fu">length</span>(clusters) </span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>block_info <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>  <span class="at">CLUST =</span> clusters</span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>) <span class="sc">%&gt;%</span></span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a>    <span class="co"># Create a &#39;block&#39; identifier for each cluster</span></span>
+<span id="cb9-8"><a href="#cb9-8" tabindex="-1"></a>    <span class="at">block =</span> <span class="fu">case_when</span>(</span>
+<span id="cb9-9"><a href="#cb9-9" tabindex="-1"></a>      <span class="fu">row_number</span>() <span class="sc">&lt;=</span> <span class="dv">25</span> <span class="sc">~</span> <span class="dv">1</span>,</span>
+<span id="cb9-10"><a href="#cb9-10" tabindex="-1"></a>      <span class="fu">row_number</span>() <span class="sc">&lt;=</span> <span class="dv">66</span> <span class="sc">~</span> <span class="dv">2</span>,</span>
+<span id="cb9-11"><a href="#cb9-11" tabindex="-1"></a>      <span class="cn">TRUE</span> <span class="sc">~</span> <span class="dv">3</span></span>
+<span id="cb9-12"><a href="#cb9-12" tabindex="-1"></a>    )</span>
+<span id="cb9-13"><a href="#cb9-13" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb9-14"><a href="#cb9-14" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb9-15"><a href="#cb9-15" tabindex="-1"></a>    <span class="co"># Assign the desired hypothetical treatment probability to each block</span></span>
+<span id="cb9-16"><a href="#cb9-16" tabindex="-1"></a>    <span class="at">hypothetical_prob =</span> <span class="fu">case_when</span>(</span>
+<span id="cb9-17"><a href="#cb9-17" tabindex="-1"></a>      block <span class="sc">==</span> <span class="dv">1</span> <span class="sc">~</span> <span class="fl">0.3</span>,</span>
+<span id="cb9-18"><a href="#cb9-18" tabindex="-1"></a>      block <span class="sc">==</span> <span class="dv">2</span> <span class="sc">~</span> <span class="fl">0.5</span>,</span>
+<span id="cb9-19"><a href="#cb9-19" tabindex="-1"></a>      block <span class="sc">==</span> <span class="dv">3</span> <span class="sc">~</span> <span class="fl">0.6</span></span>
+<span id="cb9-20"><a href="#cb9-20" tabindex="-1"></a>    )</span>
+<span id="cb9-21"><a href="#cb9-21" tabindex="-1"></a>  )</span>
+<span id="cb9-22"><a href="#cb9-22" tabindex="-1"></a>prob_lookup <span class="ot">&lt;-</span> <span class="fu">setNames</span>(block_info<span class="sc">$</span>hypothetical_prob, block_info<span class="sc">$</span>CLUST)</span>
+<span id="cb9-23"><a href="#cb9-23" tabindex="-1"></a>probs_vector <span class="ot">&lt;-</span> prob_lookup[<span class="fu">as.character</span>(ppact<span class="sc">$</span>CLUST)]</span></code></pre></div>
 </div>
-<div id="step-2-fit-the-robust_crt-model" class="section level3">
-<h3>Step 2: Fit the <code>robust_CRT</code> Model</h3>
-<p>Specifically, the argument trtprob specifies the treatment
-probability vector for all clusters. For example, if the CRT follows a
-simple Bernoulli trial with probability of assignment 0.5, one can
-simply set trtprob = 0.5; otherwise, one needs to provide a vector that
-contains assignment probabilities for all individuals, where the
-individuals within the same cluster share the same value of assignment
-probability.</p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>example <span class="ot">&lt;-</span> <span class="fu">MRStdCRT_fit</span>(</span>
-<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  <span class="at">formula =</span> PEGS <span class="sc">~</span> AGE <span class="sc">+</span> FEMALE <span class="sc">+</span> comorbid <span class="sc">+</span> Dep_OR_Anx <span class="sc">+</span> pain_count <span class="sc">+</span> PEGS_bl <span class="sc">+</span></span>
-<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>    BL_benzo_flag <span class="sc">+</span> BL_avg_daily <span class="sc">+</span> satisfied_primary <span class="sc">+</span> n,</span>
-<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="at">data =</span> ppact,</span>
-<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>  <span class="at">cluster =</span> <span class="st">&quot;CLUST&quot;</span>,</span>
-<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>  <span class="at">trt =</span> <span class="st">&quot;INTERVENTION&quot;</span>,</span>
-<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>  <span class="at">trtprob =</span> prob,</span>
-<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;GEE&quot;</span>,</span>
-<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>  <span class="at">corstr =</span> <span class="st">&quot;independence&quot;</span>,</span>
-<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>  <span class="at">scale =</span> <span class="st">&quot;RR&quot;</span></span>
-<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a>)</span>
-<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a><span class="do">## To view the summary, use the following command</span></span>
-<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="fu">summary</span>(example)</span>
-<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a><span class="do">## One may also extract specific statistical feature, such as table for point and interval estimates, and standard errors</span></span>
-<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a>example<span class="sc">$</span>estimate</span></code></pre></div>
+<div id="step-2-fit-the-mrstdcrt_fit-model" class="section level3">
+<h3>Step 2: Fit the <code>MRStdCRT_fit</code> Model</h3>
+<p>The argument <code>trtprob</code> accepts a vector with one entry per
+data row or one entry per cluster. For a common known treatment
+probability of 0.5, use <code>rep(0.5, nrow(data))</code>; a scalar
+value is not supported. Row-level vectors must follow the order of the
+input data, with the same probability for every individual in a cluster.
+An unnamed cluster-level vector follows the order of
+<code>unique(data[[cluster]])</code>; a named vector uses cluster IDs as
+its names, with unique names matching all cluster IDs exactly. The
+example below uses the known probability vector <code>prob</code>
+defined above.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>example <span class="ot">&lt;-</span> <span class="fu">MRStdCRT_fit</span>(</span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a>  <span class="at">formula =</span> PEGS <span class="sc">~</span> AGE <span class="sc">+</span> FEMALE <span class="sc">+</span> comorbid <span class="sc">+</span> Dep_OR_Anx <span class="sc">+</span> pain_count <span class="sc">+</span> PEGS_bl <span class="sc">+</span></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a>    BL_benzo_flag <span class="sc">+</span> BL_avg_daily <span class="sc">+</span> satisfied_primary <span class="sc">+</span> n,</span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a>  <span class="at">data =</span> ppact,</span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a>  <span class="at">cluster =</span> <span class="st">&quot;CLUST&quot;</span>,</span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a>  <span class="at">trt =</span> <span class="st">&quot;INTERVENTION&quot;</span>,</span>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a>  <span class="at">trtprob =</span> prob,</span>
+<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;GEE&quot;</span>,</span>
+<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a>  <span class="at">corstr =</span> <span class="st">&quot;independence&quot;</span>,</span>
+<span id="cb10-10"><a href="#cb10-10" tabindex="-1"></a>  <span class="at">scale =</span> <span class="st">&quot;RR&quot;</span></span>
+<span id="cb10-11"><a href="#cb10-11" tabindex="-1"></a>)</span>
+<span id="cb10-12"><a href="#cb10-12" tabindex="-1"></a><span class="do">## To view the summary, use the following command</span></span>
+<span id="cb10-13"><a href="#cb10-13" tabindex="-1"></a><span class="fu">summary</span>(example)</span></code></pre></div>
+<pre><code>## 
+## Model-robust Standardization
+## =========================================
+##   Method   : GEE
+##   Family   : gaussian (link = identity)
+##   Clusters : 106
+##   Scale    : Risk ratio
+## 
+## Estimates:
+##       Estimate Std. Error         95% CI p-value
+## c-ATE    0.907      0.028 (0.852, 0.962) 0.001**
+## i-ATE    0.926      0.024 (0.879, 0.973) 0.002**
+## 
+## Test for no informative cluster size:
+##   Statistic: -1.7204
+##   p-value  : 0.0883</code></pre>
+<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="do">## One may also extract specific statistical feature, such as table for point and interval estimates, and standard errors</span></span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a>example<span class="sc">$</span>estimate</span></code></pre></div>
+<pre><code>##       Estimate Std. Error  CI lower  CI upper     p-value
+## cATE 0.9070587 0.02760612 0.8523209 0.9617965 0.001063919
+## iATE 0.9262683 0.02369230 0.8792909 0.9732458 0.002393551</code></pre>
 </div>
 </div>
 </div>

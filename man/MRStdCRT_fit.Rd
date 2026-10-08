@@ -14,26 +14,25 @@ MRStdCRT_fit(
   family = gaussian(link = "identity"),
   corstr,
   scale,
-  jack = 1,
   alpha = 0.05
 )
 }
 \arguments{
-\item{formula}{A formula for the outcome mean model, including covariates.}
+\item{formula}{A formula with a single untransformed response column and an intercept. Supported terms are untransformed covariate main effects and two-way interactions between treatment and one covariate; each interacting covariate must also appear as a main effect. The treatment main effect is added automatically. For example, y ~ x + A:x and y ~ A * x are supported when trt = "A". Transformations, interactions between covariates, higher-order interactions, dot notation, no-intercept formulas, and term subtraction are not supported. Compute transformed covariates as separate data columns before specifying the formula.}
 
 \item{data}{A data frame where categorical variables should already be converted to dummy variables.}
 
-\item{cluster}{A string representing the column name of the cluster ID in the data frame.}
+\item{cluster}{A string representing the column name of the cluster ID in the data frame. Cluster IDs must not be missing.}
 
-\item{trt}{A string representing the column name of the treatment assignment per cluster (0=control, 1=treatment).}
+\item{trt}{A string representing the column name of the treatment assignment per cluster (0=control, 1=treatment). Values must be numeric or logical 0/1, without missing values, and constant within each cluster.}
 
-\item{trtprob}{A vector of treatment probabilities per cluster (for each individual), conditional on covariates. Default is rep(0.5,nrow(data))}
+\item{trtprob}{A numeric vector of probabilities of assignment to treatment (A = 1), with one value per data row or per cluster. Values must be finite, strictly between 0 and 1, and constant within each cluster. Row-level values must follow the order of data. Named cluster-level values are matched by cluster ID, and their names must uniquely and exactly match all cluster IDs; unnamed values follow the order of first appearance of clusters. If NULL, the common probability is estimated as the proportion of clusters assigned to treatment and re-estimated in each jackknife sample. The default is rep(0.5, nrow(data)).}
 
 \item{method}{A string specifying the outcome mean model. Possible values are:
 - 'GLM': generalized linear model on cluster-level means (binary/continuous outcome).
 - 'LMM': linear mixed model on individual-level observations (continuous outcome).
 - 'GEE': marginal models fitted by generalized estimating equations.
-- 'GLMM': generalized linear mixed model.}
+- 'GLMM': generalized linear mixed model; Gaussian identity models are fitted by maximum likelihood as linear mixed models.}
 
 \item{family}{The link function for the outcome. Can be one of the following:
 - `gaussian(link = "identity")`: for continuous outcomes. Default is gaussian("identity").
@@ -44,8 +43,6 @@ MRStdCRT_fit(
 \item{corstr}{A string specifying the correlation structure for GEE models (e.g., "exchangeable", "independence").}
 
 \item{scale}{A string specifying the risk measure of interest. Can be 'RD' (risk difference), 'RR' (relative risk), or 'OR' (odds ratio).}
-
-\item{jack}{A numeric value (1, 2, or 3) specifying the type of jackknife standard error estimate. Type 1 is the standard jackknife, and type 3 is recommended for small numbers of clusters. Default is 1.}
 
 \item{alpha}{A numeric value for the type-I error rate. Default is 0.05.}
 }

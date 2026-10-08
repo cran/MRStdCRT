@@ -13,7 +13,7 @@ editor_options:
 
 # Introduction
 
-The \`MRStdCRT\`\` package provides tools for computing the model-robust 
+The `MRStdCRT` package provides tools for computing the model-robust 
 standardization estimator with jackknife variance estimator for the cluster 
 average treatment effect(c-ATE) and individual average treatment effect(i-ATE) 
 in clustered randomized trials (CRTs).
@@ -45,12 +45,12 @@ estimand, and can be at most a function of the cluster size $N_i$, or
 additional cluster-level covariates $\boldsymbol{H}_i$. In CRTs, two
 typical estimands of interest arise from different specifications of
 $\omega_i$. First, setting $\omega_i=1$ gives each cluster equal weight
-and leads to the \emph{cluster-average treatment effect},
+and leads to the *cluster-average treatment effect*,
 $\Delta_C=f(\mu_C(1),\mu_C(0))$, with \begin{align*}
 \mu_C(a)=E\left(\frac{\sum_{j=1}^{N_i}Y_{ij}(a)}{N_i}\right).
 \end{align*} Second, setting $\omega_i=N_i$ gives equal weight to each
 individual in the study regardless of their cluster membership and leads
-to the \emph{individual-average treatment effect},
+to the *individual-average treatment effect*,
 $\Delta_I=f(\mu_I(1),\mu_I(0))$, with \begin{align*}
 \mu_I(a)=\frac{E\left(\sum_{j=1}^{N_i}Y_{ij}(a)\right)}{E(N_i)}.
 \end{align*} Under the general setup, the average potential outcomes can
@@ -58,12 +58,12 @@ be estimated by \begin{align*}
 \widehat{\mu}_\omega(a)=\sum_{i=1}^m \frac{\omega_i}{\omega_{+}}\left\{\underbrace{\widehat{E}(\overline{Y}_{i}|A_i=a,\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)}_{\text{regression prediction}}+\underbrace{\frac{I(A_i=a)\left(\overline{Y}_i-\widehat{E}(\overline{Y}_{i}|A_i=a,\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)\right)}{\pi(\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)^a\left(1-\pi(\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)\right)^{1-a}}}_{\text{weighted cluster-level residual}}\right\},
 \end{align*} where $\omega_{+}=\sum_{i=1}^m \omega_i$ is the sum of
 weights across clusters,
-$\pi(\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)=P(A_i=a|\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)$
-is the conditional randomization probability of each cluster given
+$\pi(\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)=P(A_i=1|\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)$
+is the conditional probability that each cluster is assigned to treatment given
 baseline information, and
 $\widehat{E}(\overline{Y}_{i}|A_i=a,\boldsymbol{X}_i,\boldsymbol{H}_i,N_i)$
 is the conditional mean of the cluster average outcome,
-$\overline{Y_i}=N_i^{-1}\sum_{i=1}^{N_i}Y_{ij}$, given baseline
+$\overline{Y_i}=N_i^{-1}\sum_{j=1}^{N_i}Y_{ij}$, given baseline
 covariates and cluster size, which could be estimated via any sensible
 outcome regression model.
 
@@ -98,25 +98,59 @@ and **i-ATE**. In particular, the output provides:
 
 User can call the `MRStdCRT_fit` function as follows:
 
-`MRStdCRT_fit <- function(formula, data, clus_id, trt, prob, method,family,corstr,scale, jack, alpha)`
+```{r function-signature, eval=FALSE}
+MRStdCRT_fit(
+  formula, data, cluster, trt, trtprob = rep(0.5, nrow(data)),
+  method, family = gaussian(link = "identity"), corstr, scale,
+  alpha = 0.05
+)
+```
 
 with the following arguments:
 
--   `formula`: The model formula for the outcome regression.
+-   `formula`: The outcome regression formula, with a single untransformed
+    response column and an intercept. Supported terms are untransformed
+    covariate main effects and treatment-by-covariate interactions, as
+    described below.
 -   `data`: The dataset being analyzed.
--   `cluster`: The identifier for the clusters.
--   `trt`: The treatment variable.
--   `trtprob`: The vector of treatment probabilities for each cluster. If NULL, the probability will be calculated.
+-   `cluster`: The column name of the cluster identifier. Cluster IDs must
+    not be missing.
+-   `trt`: The column name of the treatment variable. Values must be
+    numeric or logical 0/1, without missing values, and constant within
+    each cluster.
+-   `trtprob`: A numeric row-level or cluster-level vector of probabilities
+    of assignment to treatment, $P(A_i=1)$. Values must be finite, strictly
+    between 0 and 1, and constant within each cluster. If `NULL`, a common
+    probability is estimated as the proportion
+    of clusters assigned to treatment, giving each cluster one vote. This
+    probability is re-estimated in each jackknife sample.
+    Use known probabilities from the randomization design when available.
 -   `method`: The method used for outcome regression model fitting, i.e.
     "GLM", "LMM", "GEE", "GLMM".
 -   `family`: The distributional family for the outcome model (default
     is `gaussian(link="identity")`).
--   `corstr`: The correlation structure used in GEE or GLMM.
+-   `corstr`: The working correlation structure used in GEE.
 -   `scale`: The scale of estimand including risk difference (RD), risk
-    ratio (RR), and odds ratio (RR).
--   `jack`: Categorical variable for jackknife variance estimator (default
-    is 1, i.e., the standard jackknife variance estimator).
+    ratio (RR), and odds ratio (OR).
 -   `alpha`: The significance level (default is 0.05).
+
+The treatment main effect is added automatically. Each interaction must
+involve treatment and a single covariate, and that covariate must also
+appear as a main effect. For example, with `trt = "A"`, both
+`y ~ x + A:x` and `y ~ A * x` are supported. Transformations inside the
+formula, interactions between covariates, higher-order interactions, dot
+notation (`.`), no-intercept formulas, and term subtraction are not
+supported. To include a transformed covariate, first create a separate
+column and then refer to that column in the formula:
+
+```{r transformed-covariate-formula, eval=FALSE}
+data$x_sq <- data$x^2
+formula <- y ~ x + x_sq
+```
+
+`summary()` displays Estimate, SE, CI, and p-value for both estimands.
+The displayed confidence level is $100(1-\alpha)\%$, using the `alpha`
+specified in `MRStdCRT_fit()`.
 
 # Illustrative example with PPACT data sets
 
@@ -130,34 +164,41 @@ generalized estimating equation (GEE).
 
 ### Step 1: Prepare the Treatment Assignment Probabilities
 
-Before fitting the model, user needs to calculate the probabilities of
-treatment assignment for each cluster, which is either known by design 
-(e.g., simple randomization and pair-matched randomization) or estimated 
-properly under covariate-constrained randomization. See Section 3.2 in the main
-manuscript for more information. 
+Before fitting the model, specify each cluster's probability of assignment
+to treatment, $P(A_i=1)$, regardless of its observed treatment assignment.
+Use known probabilities from the randomization design when available.
+For illustration, the following analysis uses a known probability of 0.5
+for every cluster. See Section 3.2 in the main manuscript for details on
+randomization probabilities under other designs.
 
-For example, one can estimate the treatment assignment probabilities as follows:
-
-``` r
+```{r treatment-probabilities}
 library(MRStdCRT)
+library(dplyr)
 data(ppact)
 
-ppact_prob <- ppact %>%
-  group_by(CLUST) %>%
-  mutate(first_trt = first(INTERVENTION)) %>%
-  ungroup() %>%
-  mutate(prob_A_1 = mean(first_trt == 1, na.rm = TRUE),  # Proportion trt = 1
-         prob_A_0 = mean(first_trt == 0, na.rm = TRUE)) %>%
-  mutate(assigned_value = ifelse(INTERVENTION == 1, prob_A_1, prob_A_0))
+prob <- rep(0.5, nrow(ppact))
+```
 
-prob <- ppact_prob$assigned_value
+When estimating a common treatment probability is appropriate,
+`trtprob = NULL` calculates the proportion of treated clusters. The
+following code shows the same calculation explicitly; individuals in
+larger clusters do not receive extra weight in this calculation.
+
+```{r estimated-treatment-probability}
+cluster_assignments <- ppact %>%
+  distinct(CLUST, INTERVENTION)
+
+estimated_prob <- rep(
+  mean(cluster_assignments$INTERVENTION == 1),
+  nrow(ppact)
+)
 ```
 
 As another example, the following hypothetical treatment probability vector 
 represents a blocked CRT with three blocks, assigned probabilities of 0.3, 0.5, 
 and 0.6, respectively.
 
-``` r
+```{r hypothetical-block-probabilities}
 clusters <- sort(unique(ppact$CLUST))
 n_clusters <- length(clusters) 
 block_info <- data.frame(
@@ -183,16 +224,19 @@ prob_lookup <- setNames(block_info$hypothetical_prob, block_info$CLUST)
 probs_vector <- prob_lookup[as.character(ppact$CLUST)]
 ```
 
-### Step 2: Fit the `robust_CRT` Model
+### Step 2: Fit the `MRStdCRT_fit` Model
 
-Specifically, the argument trtprob specifies the treatment probability vector for
-all clusters. For example, if the CRT follows a simple Bernoulli trial with 
-probability of assignment 0.5, one can simply set trtprob = 0.5; otherwise, one 
-needs to provide a vector that contains assignment probabilities for all 
-individuals, where the individuals within the same cluster share the same value 
-of assignment probability.
+The argument `trtprob` accepts a vector with one entry per data row or one
+entry per cluster. For a common known treatment probability of 0.5, use
+`rep(0.5, nrow(data))`; a scalar value is not supported. Row-level vectors
+must follow the order of the input data, with the same probability for
+every individual in a cluster. An unnamed cluster-level vector follows
+the order of `unique(data[[cluster]])`; a named vector uses cluster IDs
+as its names, with unique names matching all cluster IDs exactly. The
+example below uses the known probability vector `prob`
+defined above.
 
-``` r
+```{r fit-ppact}
 example <- MRStdCRT_fit(
   formula = PEGS ~ AGE + FEMALE + comorbid + Dep_OR_Anx + pain_count + PEGS_bl +
     BL_benzo_flag + BL_avg_daily + satisfied_primary + n,

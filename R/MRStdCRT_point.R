@@ -1,11 +1,88 @@
+validate_mrs_formula <- function(formula, trt) {
+  if (!inherits(formula, "formula") || length(formula) != 3L) {
+    stop("`formula` must be a two-sided formula.", call. = FALSE)
+  }
+  if (!is.symbol(formula[[2L]]) || identical(formula[[2L]], as.name("."))) {
+    stop("The outcome in `formula` must be a single column name without transformations.",
+         call. = FALSE)
+  }
+
+  supported_rhs <- function(expr) {
+    if (is.symbol(expr)) {
+      return(!identical(expr, as.name(".")))
+    }
+    if (is.numeric(expr)) {
+      return(length(expr) == 1L && isTRUE(expr == 1))
+    }
+    if (!is.call(expr) || !is.symbol(expr[[1L]])) {
+      return(FALSE)
+    }
+    operator <- as.character(expr[[1L]])
+    if (operator == "(" && length(expr) == 2L) {
+      return(supported_rhs(expr[[2L]]))
+    }
+    if (operator == "+" && length(expr) == 2L) {
+      return(supported_rhs(expr[[2L]]))
+    }
+    if (operator %in% c("+", "*", ":") && length(expr) == 3L) {
+      return(supported_rhs(expr[[2L]]) && supported_rhs(expr[[3L]]))
+    }
+    FALSE
+  }
+
+  if (!supported_rhs(formula[[3L]])) {
+    stop(paste0(
+      "Unsupported `formula`: use column names, main effects, and two-way ",
+      "treatment-by-covariate interactions. Transformations, '.', term removal, ",
+      "and formulas without an intercept are not supported."
+    ), call. = FALSE)
+  }
+
+  outcome <- as.character(formula[[2L]])
+  rhs_vars <- all.vars(formula[[3L]])
+  if (outcome %in% rhs_vars) {
+    stop("The outcome column cannot also appear on the right-hand side of `formula`.",
+         call. = FALSE)
+  }
+  rhs_syms <- setdiff(rhs_vars, trt)
+  rhs_terms <- stats::terms(formula)
+  factors <- attr(rhs_terms, "factors")
+  int_partners <- character(0)
+
+  if (length(factors) > 0L) {
+    variable_names <- vapply(as.list(attr(rhs_terms, "variables"))[-1L],
+                             as.character, character(1))
+    present <- factors > 0
+    term_sizes <- colSums(present)
+    main_effects <- variable_names[rowSums(present[, term_sizes == 1L, drop = FALSE]) > 0L]
+    for (j in which(term_sizes > 1L)) {
+      members <- variable_names[present[, j]]
+      if (length(members) != 2L || !trt %in% members) {
+        stop("Only two-way treatment-by-covariate interactions are supported in `formula`.",
+             call. = FALSE)
+      }
+      partner <- setdiff(members, trt)
+      if (!partner %in% main_effects) {
+        stop("Each treatment-by-covariate interaction in `formula` must include the covariate main effect.",
+             call. = FALSE)
+      }
+      int_partners <- c(int_partners, partner)
+    }
+  }
+
+  list(outcome = outcome, rhs_syms = rhs_syms,
+       int_partners = unique(int_partners))
+}
+
+
 #' Model-robust standardization in CRT Point Estimate
 #'
 #' This function calculates a model-robust point estimate for a clustered randomized trial (CRT).
 #'
 #' @param data A data frame where categorical variables should already be converted to dummy variables.
-#' @param cluster A string representing the column name of the cluster ID in the data frame.
-#' @param formula A formula for the outcome mean model, including covariates.
-#' @param trt A string representing the column name of the treatment assignment per cluster.
+#' @param cluster A string representing the column name of the cluster ID in the data frame. Cluster IDs must not be missing.
+#' @param formula A formula with a single untransformed response column and an intercept. Supported terms are untransformed covariate main effects and two-way interactions between treatment and one covariate; each interacting covariate must also appear as a main effect. The treatment main effect is added automatically. For example, y ~ x + A:x and y ~ A * x are supported when trt = "A". Transformations, interactions between covariates, higher-order interactions, dot notation, no-intercept formulas, and term subtraction are not supported. Compute transformed covariates as separate data columns before specifying the formula.
+#' @param trt A string representing the column name of the treatment assignment per cluster (0=control, 1=treatment). Values must be numeric or logical 0/1, without missing values, and constant within each cluster.
 #' @param family The link function for the outcome. Can be one of the following:
 #'     - `gaussian(link = "identity")`: for continuous outcomes. Default is gaussian("identity")
 #'     - `binomial(link = "logit")`: for binary outcomes.
@@ -17,7 +94,7 @@
 #'     - 'LMM': linear mixed model on individual-level observations (continuous outcome).
 #'     - 'GEE': marginal models fitted by generalized estimating equations.
 #'     - 'GLMM': generalized linear mixed model.
-#' @param trtprob A vector of treatment probabilities per cluster (for each individual), conditional on covariates. Default is rep(0.5,nrow(data))
+#' @param trtprob A numeric vector of probabilities of assignment to treatment (A = 1), with one value per individual in the same row order as data. Values must be finite, strictly between 0 and 1, and constant within each cluster.
 #' @param scale A string specifying the risk measure of interest. Can be 'RD' (risk difference), 'RR' (relative risk), or 'OR' (odds ratio).
 #' @return A list with the following components:
 #'   - `data1`: A data frame containing all individual-level observations.
@@ -87,7 +164,8 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
     stop("Error: The provided family is not a 'family' object.")
   })
 
-  stopifnot(is.character(cluster), is.character(trt))
+  validate_mrs_cluster_data(data, cluster, trt)
+  validate_mrs_probabilities(data, cluster, trtprob)
 
   if (method == "GLMM") {
     fam <- family$family
@@ -111,29 +189,10 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
   }
 
 
-  # Extract all variable names from the formula
-  # outcome
-
-  outcome <- all.vars(formula[[2]])
-
-  rhs_terms   <- terms(formula)
-  term_labels <- attr(rhs_terms, "term.labels")
-
-  all_vars_in_formula <- setdiff(all.vars(formula), outcome)
-
-  rhs_syms <- setdiff(all_vars_in_formula, trt)
-
-  trt_pat <- paste0("(^|:)", trt, "(:|$)")
-  int_labels <- term_labels[grepl(trt_pat, term_labels)]
-  if (length(int_labels) > 0) {
-    partners_raw <- unique(unlist(strsplit(int_labels, ":", fixed = TRUE)))
-
-    int_partners <- setdiff(partners_raw, trt)
-
-    int_partners <- intersect(int_partners, rhs_syms)
-  } else {
-    int_partners <- character(0)
-  }
+  formula_info <- validate_mrs_formula(formula, trt)
+  outcome <- formula_info$outcome
+  rhs_syms <- formula_info$rhs_syms
+  int_partners <- formula_info$int_partners
 
   # following columns need to be checked
   columns_to_check <- c(outcome, rhs_syms, cluster, trt)
@@ -145,10 +204,10 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
 
   data1 <- data %>%
     dplyr::select(dplyr::all_of(c(cluster, trt, outcome, rhs_syms))) %>%
-    dplyr::rename(cluster = !!cluster, A = !!trt, Y = !!outcome) %>%
-    dplyr::arrange(cluster)
+    dplyr::rename(cluster = !!cluster, A = !!trt, Y = !!outcome)
 
   data1$prob <- trtprob
+  data1 <- dplyr::arrange(data1, cluster)
 
   if (length(rhs_syms) > 0) {
     adj_cov_names <- paste0("X", seq_along(rhs_syms))
@@ -234,7 +293,14 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
                   "GLM" = try(stats::glm(formulac, data = data_clus,family=family), silent = T),
                   "LMM" = try(nlme::lme(as.formula(formulai), random = ~ 1 | cluster, data = data1), silent = T),
                   "GEE" = try(geepack::geeglm(as.formula(formulai), id = cluster, data = data1, corstr = corstr,family=family), silent=T),
-                  "GLMM" =  try(lme4::glmer(paste(formulai, "+ (1 | cluster)"), data = data1, family = family),silent = T),
+                  "GLMM" = try({
+                    formula_re <- stats::update(formulai, . ~ . + (1 | cluster))
+                    if (family$family == "gaussian" && family$link == "identity") {
+                      lme4::lmer(formula_re, data = data1, REML = FALSE)
+                    } else {
+                      lme4::glmer(formula_re, data = data1, family = family)
+                    }
+                  }, silent = TRUE),
                   stop("Invalid method specified.")
   )
 
@@ -297,7 +363,12 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
       pred1 <- predict(model, newdata = transform(data1, A = 1), re.form = NA, type = "link")
       pred0 <- predict(model, newdata = transform(data1, A = 0), re.form = NA, type = "link")
 
-      if(family$link=="logit"){
+      if (family$link == "identity") {
+        eta <- dplyr::tibble(cluster = data1$cluster, eta1 = pred1, eta0 = pred0) %>%
+          dplyr::group_by(cluster) %>%
+          dplyr::summarise(eta1 = mean(eta1), eta0 = mean(eta0), .groups = "drop") %>%
+          as.data.frame()
+      } else if(family$link=="logit"){
         # Pi: mathematical constant
         Pi <- 3.141592653589793
         eta <- data1 %>%

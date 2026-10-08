@@ -3,16 +3,16 @@
 #' This function performs cluster randomized trials (CRT) analysis using model-robust standardization estimators to estimate the cluster-average and individual-average treatment effect.
 #' It handles different outcome mean models (GLM, LMM, GEE, GLMM) and supports both continuous, binary, and count outcomes with options for different correlation structures and scales (risk difference, risk ratio and odds ratio).
 #'
-#' @param formula A formula for the outcome mean model, including covariates.
+#' @param formula A formula with a single untransformed response column and an intercept. Supported terms are untransformed covariate main effects and two-way interactions between treatment and one covariate; each interacting covariate must also appear as a main effect. The treatment main effect is added automatically. For example, y ~ x + A:x and y ~ A * x are supported when trt = "A". Transformations, interactions between covariates, higher-order interactions, dot notation, no-intercept formulas, and term subtraction are not supported. Compute transformed covariates as separate data columns before specifying the formula.
 #' @param data A data frame where categorical variables should already be converted to dummy variables.
-#' @param cluster A string representing the column name of the cluster ID in the data frame.
-#' @param trt A string representing the column name of the treatment assignment per cluster (0=control, 1=treatment).
-#' @param trtprob A vector of treatment probabilities per cluster (for each individual), conditional on covariates. Default is rep(0.5,nrow(data))
+#' @param cluster A string representing the column name of the cluster ID in the data frame. Cluster IDs must not be missing.
+#' @param trt A string representing the column name of the treatment assignment per cluster (0=control, 1=treatment). Values must be numeric or logical 0/1, without missing values, and constant within each cluster.
+#' @param trtprob A numeric vector of probabilities of assignment to treatment (A = 1), with one value per data row or per cluster. Values must be finite, strictly between 0 and 1, and constant within each cluster. Row-level values must follow the order of data. Named cluster-level values are matched by cluster ID, and their names must uniquely and exactly match all cluster IDs; unnamed values follow the order of first appearance of clusters. If NULL, the common probability is estimated as the proportion of clusters assigned to treatment and re-estimated in each jackknife sample. The default is rep(0.5, nrow(data)).
 #' @param method A string specifying the outcome mean model. Possible values are:
 #'     - 'GLM': generalized linear model on cluster-level means (binary/continuous outcome).
 #'     - 'LMM': linear mixed model on individual-level observations (continuous outcome).
 #'     - 'GEE': marginal models fitted by generalized estimating equations.
-#'     - 'GLMM': generalized linear mixed model.
+#'     - 'GLMM': generalized linear mixed model; Gaussian identity models are fitted by maximum likelihood as linear mixed models.
 #' @param family The link function for the outcome. Can be one of the following:
 #'     - `gaussian(link = "identity")`: for continuous outcomes. Default is gaussian("identity").
 #'     - `binomial(link = "logit")`: for binary outcomes.
@@ -20,7 +20,6 @@
 #'     - `gaussian(link = "logit")`: for binary outcomes with logit link to model the genealized linear model.
 #' @param corstr A string specifying the correlation structure for GEE models (e.g., "exchangeable", "independence").
 #' @param scale A string specifying the risk measure of interest. Can be 'RD' (risk difference), 'RR' (relative risk), or 'OR' (odds ratio).
-#' @param jack A numeric value (1, 2, or 3) specifying the type of jackknife standard error estimate. Type 1 is the standard jackknife, and type 3 is recommended for small numbers of clusters. Default is 1.
 #' @param alpha A numeric value for the type-I error rate. Default is 0.05.
 #'
 #' @return A list with the following components:
@@ -64,7 +63,7 @@
 
 
 MRStdCRT_fit <- function(formula, data, cluster, trt, trtprob=rep(0.5, nrow(data)), method, family = gaussian(link="identity"),
-                         corstr, scale, jack = 1, alpha=0.05){
+                         corstr, scale, alpha=0.05){
 
   ################################################################
   #                                                              #
@@ -76,10 +75,8 @@ MRStdCRT_fit <- function(formula, data, cluster, trt, trtprob=rep(0.5, nrow(data
   #            cluster id.                                       #
   #   trt: a character of the variable name of the treatment     #
   #        assignment per cluster.                               #
-  #   trtprob: a vector of treatment probabilities per cluster   #
-  #         conditional on covariates. If null, the treatment    #
-  #         probability will be calculated based on cluster      #
-  #         assignment.                                          #
+  #   trtprob: probabilities of assignment to treatment (A=1).   #
+  #         If NULL, use the proportion of treated clusters.    #
   #   method: specifications of outcome mean models;             #
   #     potential values are:                                    #
   #       (1) 'GLM' (linear model on cluster-level means),      #
@@ -96,33 +93,33 @@ MRStdCRT_fit <- function(formula, data, cluster, trt, trtprob=rep(0.5, nrow(data
   #           "exchangeable","independence", etc.                #
   #   scale: risk differences ('RD'), relative risks ('RR'),     #
   #          and odds ratios ('OR').                             #
-  #   jack: types of jackknife standard error estimates,         #
-  #         potential values are 1, 2 and 3. Type 1 is           #
-  #         the standard jackknife and type 3 is                 #
-  #         recommended for small number of clusters.            #
   #    alpha: type-I error rate.                                 #
   ################################################################
 
-  if (is.null(trtprob)) {
-    suppressWarnings({
-      df_prob <- data |>
-        dplyr::group_by(.data[[cluster]]) |>
-        dplyr::mutate(first_trt = dplyr::first(.data[[trt]])) |>
-        dplyr::ungroup() |>
-        dplyr::mutate(
-          prob_A_1 = mean(first_trt == 1, na.rm = TRUE),  # global proportion in treatment
-          prob_A_0 = mean(first_trt == 0, na.rm = TRUE),  # global proportion in control
-          assigned_value = ifelse(.data[[trt]] == 1, prob_A_1, prob_A_0)
-        )
-    })
-    trtprob <- df_prob$assigned_value
+  validate_mrs_cluster_data(data, cluster, trt)
+  validate_mrs_formula(formula, trt)
+
+  estimate_trtprob <- is.null(trtprob)
+  if (estimate_trtprob) {
+    cluster_trt <- data[[trt]][!duplicated(data[[cluster]])]
+    trtprob <- rep(mean(cluster_trt == 1), nrow(data))
   } else {
+    if (!is.numeric(trtprob) || is.complex(trtprob) || !is.null(dim(trtprob))) {
+      stop("`trtprob` must be a numeric vector.", call. = FALSE)
+    }
     # If user supplied probs, accept either row-level or cluster-level length.
     n_rows <- nrow(data)
     clus   <- data[[cluster]]
     uniq_c <- unique(clus)
     if (length(trtprob) == length(uniq_c)) {
       if (!is.null(names(trtprob))) {
+        probability_names <- names(trtprob)
+        if (anyNA(probability_names) || any(!nzchar(probability_names)) ||
+            anyDuplicated(probability_names) ||
+            !setequal(probability_names, as.character(uniq_c))) {
+          stop("Named cluster-level `trtprob` must have unique names matching every cluster ID.",
+               call. = FALSE)
+        }
         # match by cluster name
         trtprob <- trtprob[as.character(clus)]
       } else {
@@ -132,11 +129,8 @@ MRStdCRT_fit <- function(formula, data, cluster, trt, trtprob=rep(0.5, nrow(data
     } else if (length(trtprob) != n_rows) {
       stop("`trtprob` must have length nrow(data) or number of clusters.")
     }
-    # basic sanity check
-    if (any(!is.finite(trtprob)) || any(trtprob <= 0 | trtprob >= 1, na.rm = TRUE)) {
-      warning("Some entries of `trtprob` are not in (0,1). Please verify they are valid assignment probabilities.")
-    }
   }
+  validate_mrs_probabilities(data, cluster, trtprob)
 
 
   temp <- MRStdCRT_point(formula, data, cluster, trt, trtprob,
@@ -152,26 +146,17 @@ MRStdCRT_fit <- function(formula, data, cluster, trt, trtprob=rep(0.5, nrow(data
   for (i in cluster_names){
     data_jack <- data %>% filter(.data[[cluster]] != i)
     data_jack <- droplevels(data_jack)
-    point_est_jack[which(cluster_names==i),] <- MRStdCRT_point(formula, data_jack, cluster, trt, trtprob[which(data[[cluster]]!=i)],
+    prob_jack <- trtprob[which(data[[cluster]] != i)]
+    if (estimate_trtprob) {
+      cluster_trt_jack <- data_jack[[trt]][!duplicated(data_jack[[cluster]])]
+      prob_jack <- rep(mean(cluster_trt_jack == 1), nrow(data_jack))
+    }
+    point_est_jack[which(cluster_names==i),] <- MRStdCRT_point(formula, data_jack, cluster, trt, prob_jack,
                                                                family,
                                                                corstr, method, scale)[[3]]
   }
-  # Jackknife standard error estimation
-  if (jack == 1) {
-    # Implement standard jackknife
-    jackse <- sqrt(apply(point_est_jack, 2, var)*(m-1)^2/m)
-  } else if (jack == 2) {
-    # Implement alternative jackknife method 2
-    rep_point <- as.matrix(do.call(rbind, replicate(m, pes, simplify = FALSE)))
-    jackse <-  as.numeric(sqrt(colSums((point_est_jack-rep_point)^2)*(m-1)/m))
-  } else if (jack == 3) {
-    # Implement alternative jackknife method 3
-    rep_point <- as.matrix(do.call(rbind, replicate(m, pes, simplify = FALSE)))
-    jackse2 <-  as.numeric(sqrt(colSums((point_est_jack-rep_point)^2)*(m-1)/m))
-    jackse <- as.numeric(jackse2*sqrt(m/(m-1)))
-  } else {
-    stop("Invalid jackknife type specified.")
-  }
+  # Standard jackknife standard error estimation
+  jackse <- sqrt(apply(point_est_jack, 2, var)*(m-1)^2/m)
   thres <- qt(p = 1-alpha/2, df = m-1)
   ciu <- pes+thres*jackse
   cil <- pes-thres*jackse
@@ -184,7 +169,8 @@ MRStdCRT_fit <- function(formula, data, cluster, trt, trtprob=rep(0.5, nrow(data
                        "CI upper")
   table <- as.data.frame(table)
 
-  tstat_est <- table[,"Estimate"] / table[,"Std. Error"]
+  null_value <- if (scale == "RD") 0 else 1
+  tstat_est <- (table[,"Estimate"] - null_value) / table[,"Std. Error"]
   pval_est  <- 2 * pt(abs(tstat_est), df = m-1, lower.tail = FALSE)
   table[,"p-value"] <- pval_est
 
@@ -229,8 +215,9 @@ MRStdCRT_fit <- function(formula, data, cluster, trt, trtprob=rep(0.5, nrow(data
 #'   \itemize{
 #'     \item Fitting \code{method} and \code{family},
 #'     \item Number of clusters and cluster sizes,
-#'     \item A three-column table (Estimate, SE, 95\% CI) with rownames
-#'           \code{c-ATE} and \code{i-ATE},
+#'     \item A four-column table (Estimate, SE, CI, p-value) with rownames
+#'           \code{c-ATE} and \code{i-ATE}. The confidence level is
+#'           \eqn{100(1-\alpha)\%}, using the \code{alpha} stored in the fit,
 #'     \item The NICS test statistic and p-value.
 #'   }
 #'
@@ -240,7 +227,7 @@ summary.MRS_obj <- function(object,...) {
   stopifnot(inherits(object, "MRS_obj"))
 
   alpha <- if (!is.null(object$alpha)) object$alpha else 0.05
-  ci_label <- paste0((1 - alpha/2)*100, "% CI")
+  ci_label <- paste0(100 * (1 - alpha), "% CI")
 
   cat("\nModel-robust Standardization\n")
   cat("=========================================\n")
@@ -273,7 +260,7 @@ summary.MRS_obj <- function(object,...) {
   disp <- data.frame(
     Estimate     = formatC(tbl[,"Estimate"],     digits = 3, format = "f"),
     `Std. Error` = formatC(tbl[,"Std. Error"],   digits = 3, format = "f"),
-    `95% CI`     = paste0(
+    CI           = paste0(
       "(",
       formatC(tbl[,"CI lower"], digits = 3, format = "f"),
       ", ",
@@ -285,6 +272,8 @@ summary.MRS_obj <- function(object,...) {
     check.names  = FALSE,
     stringsAsFactors = FALSE
   )
+
+  names(disp)[3L] <- ci_label
 
   cat("\nEstimates:\n")
   print(disp)

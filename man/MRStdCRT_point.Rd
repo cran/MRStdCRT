@@ -17,15 +17,15 @@ MRStdCRT_point(
 )
 }
 \arguments{
-\item{formula}{A formula for the outcome mean model, including covariates.}
+\item{formula}{A formula with a single untransformed response column and an intercept. Supported terms are untransformed covariate main effects and two-way interactions between treatment and one covariate; each interacting covariate must also appear as a main effect. The treatment main effect is added automatically. For example, y ~ x + A:x and y ~ A * x are supported when trt = "A". Transformations, interactions between covariates, higher-order interactions, dot notation, no-intercept formulas, and term subtraction are not supported. Compute transformed covariates as separate data columns before specifying the formula.}
 
 \item{data}{A data frame where categorical variables should already be converted to dummy variables.}
 
-\item{cluster}{A string representing the column name of the cluster ID in the data frame.}
+\item{cluster}{A string representing the column name of the cluster ID in the data frame. Cluster IDs must not be missing.}
 
-\item{trt}{A string representing the column name of the treatment assignment per cluster.}
+\item{trt}{A string representing the column name of the treatment assignment per cluster (0=control, 1=treatment). Values must be numeric or logical 0/1, without missing values, and constant within each cluster.}
 
-\item{trtprob}{A vector of treatment probabilities per cluster (for each individual), conditional on covariates. Default is rep(0.5,nrow(data))}
+\item{trtprob}{A numeric vector of probabilities of assignment to treatment (A = 1), with one value per individual in the same row order as data. Values must be finite, strictly between 0 and 1, and constant within each cluster.}
 
 \item{family}{The link function for the outcome. Can be one of the following:
 - `gaussian(link = "identity")`: for continuous outcomes. Default is gaussian("identity")
