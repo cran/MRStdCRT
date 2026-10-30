@@ -67,7 +67,7 @@ se_estimated <- classic_se(deleted_estimated)
 se_fixed <- classic_se(deleted_fixed)
 assert_equal(estimated_prob$estimate$`Std. Error`, se_estimated[1:2])
 assert_equal(reference$estimate$`Std. Error`, se_fixed[1:2])
-assert_equal(estimated_prob$ics[1],
+assert_equal(estimated_prob$ics[["statistic"]],
              diff(estimated_prob$estimate$Estimate[c(2, 1)]) /
                se_estimated[3])
 stopifnot(!"jack" %in% names(formals(MRStdCRT_fit)))

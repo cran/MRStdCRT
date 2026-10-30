@@ -77,30 +77,50 @@ validate_mrs_formula <- function(formula, trt) {
 
 #' Model-robust standardization in CRT Point Estimate
 #'
-#' This function calculates a model-robust point estimate for a clustered randomized trial (CRT).
+#' Internal point-estimation helper used by [MRStdCRT_fit()].
 #'
 #' @param data A data frame where categorical variables should already be converted to dummy variables.
 #' @param cluster A string representing the column name of the cluster ID in the data frame. Cluster IDs must not be missing.
 #' @param formula A formula with a single untransformed response column and an intercept. Supported terms are untransformed covariate main effects and two-way interactions between treatment and one covariate; each interacting covariate must also appear as a main effect. The treatment main effect is added automatically. For example, y ~ x + A:x and y ~ A * x are supported when trt = "A". Transformations, interactions between covariates, higher-order interactions, dot notation, no-intercept formulas, and term subtraction are not supported. Compute transformed covariates as separate data columns before specifying the formula.
 #' @param trt A string representing the column name of the treatment assignment per cluster (0=control, 1=treatment). Values must be numeric or logical 0/1, without missing values, and constant within each cluster.
-#' @param family The link function for the outcome. Can be one of the following:
-#'     - `gaussian(link = "identity")`: for continuous outcomes. Default is gaussian("identity")
-#'     - `binomial(link = "logit")`: for binary outcomes.
-#'     - `poisson(link = "log")`: for count outcomes.
-#'     - `gaussian(link = "logit")`: for binary outcomes with logit link to model the genealized linear model.
-#' @param corstr A string specifying the correlation structure for GEE models (e.g., "exchangeable", "independence").
+#' @param family A family object, defaulting to `gaussian(link = "identity")`.
+#'   Common choices are Gaussian identity, `binomial(link = "logit")` for
+#'   binary outcomes, and `poisson(link = "log")` for counts. LMM uses a
+#'   Gaussian identity working model. GLMM supports these three family/link
+#'   combinations. Unweighted GLM and GEE pass the family to their fitting
+#'   routines; `gaussian(link = "logit")` is also an unweighted
+#'   cluster-summary GLM working-model option for binary outcomes.
+#'   See Details for the supported combinations under weighted fitting.
+#' @param corstr A string specifying the GEE working correlation structure.
+#'   Required for GEE; it can be omitted for other methods. Weighted GEE
+#'   supports "independence" and "exchangeable".
 #' @param method A string specifying the outcome mean model. Possible values are:
-#'     - 'GLM': Generalized linear model on cluster-level means (continous/binary outcome).
-#'     - 'LMM': linear mixed model on individual-level observations (continuous outcome).
+#'     - 'GLM': Generalized linear model on cluster-level means (continuous/binary outcome).
+#'     - 'LMM': a Gaussian identity working model on individual-level observations; numeric binary and count outcomes can also be analyzed with this working model.
 #'     - 'GEE': marginal models fitted by generalized estimating equations.
 #'     - 'GLMM': generalized linear mixed model.
 #' @param trtprob A numeric vector of probabilities of assignment to treatment (A = 1), with one value per individual in the same row order as data. Values must be finite, strictly between 0 and 1, and constant within each cluster.
 #' @param scale A string specifying the risk measure of interest. Can be 'RD' (risk difference), 'RR' (relative risk), or 'OR' (odds ratio).
+#' @param model_weights Outcome-model fitting weights. The default, `"none"`,
+#'   retains the existing unweighted procedure. `"inverse_cluster_size"`
+#'   fits one weighted GEE, LMM, or GLMM working model and uses its
+#'   predictions for both the cluster-average and individual-average MRS
+#'   estimators. Cluster-summary GLM does not support this option. See Details.
+#'
+#' @details
+#' Uses the outcome-model fitting, marginal prediction, and MRS aggregation
+#' procedures described in [MRStdCRT_fit()]. The same selected fitted
+#' model supplies predictions for both estimands. The weighted option
+#' changes fitting weights and retains the MRS residual correction.
+#' @seealso [MRStdCRT_fit()]
+#'
+#' @md
+#' @noRd
 #' @return A list with the following components:
 #'   - `data1`: A data frame containing all individual-level observations.
-#'   - `data_clus`: A data frame contaning all cluster-level summaries.
+#'   - `data_clus`: A data frame containing all cluster-level summaries.
 #'   - `c(cate,iate,test_NICS)`: A vector containing: (i) cate: point estimate for cluster-average treatment effect;
-#'                               (ii) iate: point estimate for individual-average treatment effect; (iii) test_NICS: value of test statistics for non-informative cluster sizes.
+#'                               (ii) iate: point estimate for individual-average treatment effect; (iii) test_NICS: the unstandardized cate-minus-iate contrast used for the ICS test.
 #' @importFrom stats gaussian binomial poisson qt pt as.formula update formula model.matrix predict terms var setNames
 #' @importFrom dplyr group_by ungroup mutate select summarise across all_of everything n rename arrange tibble cur_column
 #' @importFrom geepack geeglm
@@ -112,7 +132,18 @@ validate_mrs_formula <- function(formula, trt) {
 
 MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
                            family=gaussian(link="identity"),
-                           corstr, method="GLM", scale){
+                           corstr, method="GLM", scale,
+                           model_weights = c("none", "inverse_cluster_size")){
+  mrs_point_estimate(formula, data, cluster, trt, trtprob, family, corstr,
+                     method, scale, model_weights)
+}
+
+mrs_point_estimate <- function(formula, data, cluster, trt, trtprob,
+                           family=gaussian(link="identity"),
+                           corstr, method="GLM", scale,
+                           model_weights = c("none", "inverse_cluster_size"),
+                           check_log = FALSE, binary_outcome = NULL,
+                           estimands = c("cATE", "iATE")){
   ################################################################
   #                                                              #
   #   Input:                                                     #
@@ -123,8 +154,8 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
   #            cluster id.                                       #
   #   trt: a character of the variable name of the treatment     #
   #        assignment per cluster.                               #
-  #   trtprob: a vector of treatment probabilities per cluster      #
-  #         conditional on covariates.                           #
+  #   trtprob: treatment probabilities, one per data row.         #
+  #         Values follow the input data row order.              #
   #   method: specifications of outcome mean models;             #
   #     potential values are:                                    #
   #       (1) 'GLM' (linear model on cluster-level means),       #
@@ -133,7 +164,7 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
   #       (3) 'GLMM' (marginal models fitted by generalized      #
   #                   linear mixed model),                       #
   #       (4) 'GEE' (generalized estimating equations).          #
-  #   family: the link function for outcome                      #
+  #   family: the family object for outcome                      #
   #           gaussian(link = "identity")                        #
   #           binomial(link = "logit")                           #
   #           poisson(link = "log")                              #
@@ -144,13 +175,14 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
   #                                                              #
   ################################################################
 
-  ## This file contains functions calculating point estimates, associated 95% CIs,
-  ## and p-values for testing the non-informative cluster sizes for the methods
-  ## described in the manuscript titled ‘Model-Robust Standardization in Cluster-Randomized Trials.’
-
-  # Function calculating point estimates
+  # Calculate both MRS point estimates and their unstandardized difference.
+  # MRStdCRT_fit() supplies jackknife inference.
 
   # Validate inputs
+
+  model_weights <- match.arg(model_weights)
+  validate_mrs_model_weights(model_weights, method, family, corstr)
+  weighted_model <- model_weights == "inverse_cluster_size"
 
   tryCatch({
     stopifnot(is.data.frame(data))
@@ -202,9 +234,19 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
     stop(paste("Error: The column(s)", paste(missing_columns, collapse = ", "), "do not exist in the data."))
   }
 
+  if (weighted_model) {
+    validate_mrs_weighted_data(data, outcome, rhs_syms, family)
+  }
+  if (anyDuplicated(c(cluster, trt, outcome, rhs_syms))) {
+    stop("Cluster, treatment, outcome and model covariates must have distinct column roles.",
+         call. = FALSE)
+  }
   data1 <- data %>%
-    dplyr::select(dplyr::all_of(c(cluster, trt, outcome, rhs_syms))) %>%
-    dplyr::rename(cluster = !!cluster, A = !!trt, Y = !!outcome)
+    dplyr::select(dplyr::all_of(c(cluster, trt, outcome, rhs_syms)))
+  names(data1) <- c("cluster", "A", "Y",
+                    if (length(rhs_syms)) paste0("X", seq_along(rhs_syms)))
+  data1$A <- as.numeric(data1$A)
+  if (is.factor(data1$cluster)) data1$cluster <- droplevels(data1$cluster)
 
   data1$prob <- trtprob
   data1 <- dplyr::arrange(data1, cluster)
@@ -212,7 +254,6 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
   if (length(rhs_syms) > 0) {
     adj_cov_names <- paste0("X", seq_along(rhs_syms))
     map_old2new <- stats::setNames(adj_cov_names, rhs_syms)
-    names(data1)[4:(3 + length(rhs_syms))] <- adj_cov_names
   } else {
     adj_cov_names <- NULL
     map_old2new   <- character(0)
@@ -289,10 +330,17 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
   #}
 
   ## Fit model
+  if (weighted_model) {
+    eta <- mrs_weighted_predictions(formulai, data1, family, method, corstr)
+    if (!identical(eta$cluster, data_clus$cluster)) {
+      stop("Weighted-model predictions do not match the cluster summary order.",
+           call. = FALSE)
+    }
+  } else {
   model <- switch(method,
                   "GLM" = try(stats::glm(formulac, data = data_clus,family=family), silent = T),
                   "LMM" = try(nlme::lme(as.formula(formulai), random = ~ 1 | cluster, data = data1), silent = T),
-                  "GEE" = try(geepack::geeglm(as.formula(formulai), id = cluster, data = data1, corstr = corstr,family=family), silent=T),
+                  "GEE" = try(geepack::geeglm(as.formula(formulai), id = match(cluster, unique(cluster)), data = data1, corstr = corstr,family=family), silent=T),
                   "GLMM" = try({
                     formula_re <- stats::update(formulai, . ~ . + (1 | cluster))
                     if (family$family == "gaussian" && family$link == "identity") {
@@ -399,6 +447,8 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
 
 
 
+  }
+
   #####################Point estimates using our proposed methods###############
   mu_C1 <- data_clus$A / data_clus$prob * (data_clus$Y - eta$eta1) + eta$eta1
   mu_C0 <- (1-data_clus$A) / (1-data_clus$prob) * (data_clus$Y - eta$eta0) + eta$eta0
@@ -414,6 +464,29 @@ MRStdCRT_point <- function(formula, data, cluster, trt, trtprob,
                  "RR" = mean(mu_I1)/mean(mu_I0),
                  "OR" =  mean(mu_I1)/(1-mean(mu_I1))/mean(mu_I0)*(1-mean(mu_I0)),
                  stop("Invalid scales specified."))
+
+  if (check_log) {
+    means <- rbind(cATE = c(treatment = mean(mu_C1), control = mean(mu_C0)),
+                   iATE = c(treatment = mu_I1, control = mu_I0))
+    if (is.null(binary_outcome)) binary_outcome <- all(data1$Y %in% c(0, 1))
+    validate_mrs_log_means(means[estimands, , drop = FALSE], scale,
+                           binary_outcome)
+    selected <- c(cATE = cate, iATE = iate)[estimands]
+    if (any(!is.finite(selected)) || any(selected <= 0)) {
+      stop("Log inference requires finite, strictly positive MRS ratios.",
+           call. = FALSE)
+    }
+  }
+
+  contrasts <- if (identical(estimands, c("cATE", "iATE"))) {
+    c(cate, iate, cate - iate)
+  } else {
+    c(cATE = cate, iATE = iate)[estimands]
+  }
+  if (weighted_model && any(!is.finite(contrasts))) {
+    stop("The weighted-model MRS contrast is not finite on the requested scale.",
+         call. = FALSE)
+  }
 
   test_NICS <-  cate - iate
   return(list(data1,

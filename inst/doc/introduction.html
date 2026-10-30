@@ -343,25 +343,26 @@ code > span.er { color: #a61717; background-color: #e3d2d2; }
 
 <div id="introduction" class="section level1">
 <h1>Introduction</h1>
-<p>The <code>MRStdCRT</code> package provides tools for computing the
-model-robust standardization estimator with jackknife variance estimator
-for the cluster average treatment effect(c-ATE) and individual average
-treatment effect(i-ATE) in clustered randomized trials (CRTs).</p>
+<p>The <code>MRStdCRT</code> package estimates cluster-average treatment
+effects (cATE) and individual-average treatment effects (iATE) in
+cluster-randomized trials (CRTs) using model-robust standardization and
+cluster-jackknife inference.</p>
 </div>
 <div id="model-robust-standardization" class="section level1">
 <h1>Model robust standardization</h1>
-<p>In CRT, assume the cluster size <span class="math inline">\(N_{i}\)</span> is the natural cluster panel size.
-The total sample size of the study is <span class="math inline">\(N=\sum_{i=1}^m N_{i}\)</span>. Let <span class="math inline">\(A_i\in\{0,1\}\)</span> be the randomized
+<p>Consider a CRT with <span class="math inline">\(m\)</span> clusters,
+where cluster <span class="math inline">\(i\)</span> contains <span class="math inline">\(N_i\)</span> individuals. The total sample size is
+<span class="math inline">\(N=\sum_{i=1}^m N_i\)</span>. Let <span class="math inline">\(A_i\in\{0,1\}\)</span> be the randomized
 cluster-level treatment indicator, with <span class="math inline">\(A_i=1\)</span> indicating the assignment to the
 treatment condition and <span class="math inline">\(A_i=0\)</span> to
-usual care. The potential outcomes framework and define <span class="math inline">\(\{Y_{ij}(1),Y_{ij}(0)\}\)</span> as a pair of
+usual care. Under the potential outcomes framework, define <span class="math inline">\(\{Y_{ij}(1),Y_{ij}(0)\}\)</span> as a pair of
 potential outcomes for each individual <span class="math inline">\(j \in
 \{1,\dots, N_i\}\)</span> under the treatment and usual care conditions,
 respectively. Denote <span class="math inline">\(\boldsymbol{X}_i
 =  {\boldsymbol{X}_{i1},\dots,\boldsymbol{X}_{iN_i}}^\top\)</span> as
-the collection of baseline covariates across all individual, and <span class="math inline">\(\boldsymbol{H}_i\)</span> as the collection of
+the collection of baseline covariates across all individuals, and <span class="math inline">\(\boldsymbol{H}_i\)</span> as the collection of
 cluster-level covariates. Writing <span class="math inline">\(f(a,b)\)</span> as a pre-specified contrast
-function, a general class of weighted average treatment effect in CRTs
+function, a general class of weighted average treatment effects in CRTs
 is defined as <span class="math display">\[\Delta_{\omega}=f(\mu_\omega(1),\mu_\omega(0)),\]</span>
 where the weighted average potential outcome under treatment condition
 <span class="math inline">\(A_i=a\)</span> is <span class="math display">\[\begin{align*}
@@ -411,37 +412,45 @@ cluster-level covariates,</li>
 <li><span class="math inline">\(N_i\)</span> is the number of
 individuals in cluster <span class="math inline">\(i\)</span>.</li>
 </ul>
-<p>Different working outcome mean models are proposed based on either
-individual-level observations or cluster-level summarizes (means), which
-can be further used to construct the model-robust standardization
-estimator for either the weighted <strong>cluster-averaged treatment
-effect (c-ATE)</strong> or weighted <strong>individual-averaged
-treatment effect (i-ATE)</strong>.</p>
+<p>Working outcome models can be fitted to individual-level observations
+or cluster-level means. Their predictions are used to construct MRS
+estimates of both the <strong>cluster-average treatment effect
+(cATE)</strong> and the <strong>individual-average treatment effect
+(iATE)</strong>. The aggregation weights <span class="math inline">\(\omega_i\)</span> define the target estimand; the
+<code>model_weights</code> argument separately controls how the working
+outcome model is fitted.</p>
 <div id="syntax" class="section level2">
 <h2>Syntax</h2>
-<p>The primary data fitting function is <code>MRStdCRT_fit</code>, which
-generates a summary for the target estimands, including both
-<strong>c-ATE</strong> and <strong>i-ATE</strong>. In particular, the
-output provides:</p>
+<p>The primary fitting function, <code>MRStdCRT_fit()</code>, returns an
+object with estimates and inference for both cATE and iATE. The returned
+object also contains:</p>
 <ul>
-<li>The test statistics for testing non-informative cluster sizes,</li>
-<li>The number of clusters,</li>
-<li>The cluster sizes,</li>
-<li>The outcome regression model used.</li>
+<li>The ICS test statistic and p-value in <code>fit$ics</code>,</li>
+<li>The number of clusters in <code>fit$m</code>,</li>
+<li>The observed cluster sizes in <code>fit$N</code>,</li>
+<li>The outcome-model method in <code>fit$model</code> and fitting
+option in <code>fit$model_weights</code>.</li>
 </ul>
-<p>User can call the <code>MRStdCRT_fit</code> function as follows:</p>
+<p><code>summary(fit)</code> prints the estimates, inference, model
+details, number of clusters, and ICS test. Use <code>fit$N</code> to
+inspect the individual cluster sizes. Call <code>MRStdCRT_fit()</code>
+as follows:</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">MRStdCRT_fit</span>(</span>
 <span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>  formula, data, cluster, trt, <span class="at">trtprob =</span> <span class="fu">rep</span>(<span class="fl">0.5</span>, <span class="fu">nrow</span>(data)),</span>
 <span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>  method, <span class="at">family =</span> <span class="fu">gaussian</span>(<span class="at">link =</span> <span class="st">&quot;identity&quot;</span>), corstr, scale,</span>
-<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>  <span class="at">alpha =</span> <span class="fl">0.05</span></span>
-<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>  <span class="at">alpha =</span> <span class="fl">0.05</span>,</span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a>  <span class="at">model_weights =</span> <span class="fu">c</span>(<span class="st">&quot;none&quot;</span>, <span class="st">&quot;inverse_cluster_size&quot;</span>, <span class="st">&quot;estimand_specific&quot;</span>),</span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a>  <span class="at">inference_scale =</span> <span class="fu">c</span>(<span class="st">&quot;original&quot;</span>, <span class="st">&quot;log&quot;</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a>)</span></code></pre></div>
 <p>with the following arguments:</p>
 <ul>
 <li><code>formula</code>: The outcome regression formula, with a single
 untransformed response column and an intercept. Supported terms are
 untransformed covariate main effects and treatment-by-covariate
 interactions, as described below.</li>
-<li><code>data</code>: The dataset being analyzed.</li>
+<li><code>data</code>: A data frame with categorical covariates
+converted to dummy variables. Cluster, treatment, outcome, and
+covariates must occupy distinct columns.</li>
 <li><code>cluster</code>: The column name of the cluster identifier.
 Cluster IDs must not be missing.</li>
 <li><code>trt</code>: The column name of the treatment variable. Values
@@ -456,13 +465,36 @@ re-estimated in each jackknife sample. Use known probabilities from the
 randomization design when available.</li>
 <li><code>method</code>: The method used for outcome regression model
 fitting, i.e. “GLM”, “LMM”, “GEE”, “GLMM”.</li>
-<li><code>family</code>: The distributional family for the outcome model
-(default is <code>gaussian(link=&quot;identity&quot;)</code>).</li>
-<li><code>corstr</code>: The working correlation structure used in
-GEE.</li>
+<li><code>family</code>: A family object (default
+<code>gaussian(link = &quot;identity&quot;)</code>). LMM uses a Gaussian identity
+working model. GLMM supports Gaussian identity, binomial logit, and
+Poisson log. Unweighted GLM and GEE pass the family to their fitting
+routines. The Gaussian-logit family is also an unweighted
+cluster-summary GLM working-model option for binary outcomes. Supported
+weighted combinations are described below.</li>
+<li><code>corstr</code>: The working correlation structure, required for
+GEE and optional for other methods. Weighted GEE supports
+<code>&quot;independence&quot;</code> and <code>&quot;exchangeable&quot;</code>.</li>
 <li><code>scale</code>: The scale of estimand including risk difference
 (RD), risk ratio (RR), and odds ratio (OR).</li>
 <li><code>alpha</code>: The significance level (default is 0.05).</li>
+<li><code>model_weights</code>: The outcome-model fitting option.
+<code>&quot;none&quot;</code> (default) uses one unweighted model for both cATE
+and iATE. <code>&quot;inverse_cluster_size&quot;</code> uses one
+inverse-cluster-size weighted model for both estimands.
+<code>&quot;estimand_specific&quot;</code> uses a weighted model for cATE and an
+unweighted model for iATE, with both models refitted after each cluster
+deletion for paired inference and the ICS test. Both nondefault options
+support GEE, LMM, and GLMM; GLM supports only <code>&quot;none&quot;</code>. See
+below for supported families, weight definitions, and executable
+examples.</li>
+<li><code>inference_scale</code>: <code>&quot;original&quot;</code> (default)
+retains inference on the effect scale. For <code>scale = &quot;RR&quot;</code> or
+<code>scale = &quot;OR&quot;</code>, <code>&quot;log&quot;</code> instead uses the
+log-transformed jackknife estimates for confidence intervals and
+p-values. It does not change the fitted model, point estimates,
+original-scale standard errors, or paired ICS test. It is not available
+for <code>scale = &quot;RD&quot;</code>.</li>
 </ul>
 <p>The treatment main effect is added automatically. Each interaction
 must involve treatment and a single covariate, and that covariate must
@@ -477,7 +509,12 @@ that column in the formula:</p>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>formula <span class="ot">&lt;-</span> y <span class="sc">~</span> x <span class="sc">+</span> x_sq</span></code></pre></div>
 <p><code>summary()</code> displays Estimate, SE, CI, and p-value for
 both estimands. The displayed confidence level is <span class="math inline">\(100(1-\alpha)\%\)</span>, using the
-<code>alpha</code> specified in <code>MRStdCRT_fit()</code>.</p>
+<code>alpha</code> specified in <code>MRStdCRT_fit()</code>. The
+<code>ics</code> component is a named numeric vector:
+<code>statistic</code> is the paired ICS t statistic, and
+<code>p.value</code> is its two-sided p-value. These can be extracted as
+<code>fit$ics[[&quot;statistic&quot;]]</code> and
+<code>fit$ics[[&quot;p.value&quot;]]</code>, respectively.</p>
 </div>
 </div>
 <div id="illustrative-example-with-ppact-data-sets" class="section level1">
@@ -597,8 +634,442 @@ defined above.</p>
 <pre><code>##       Estimate Std. Error  CI lower  CI upper     p-value
 ## cATE 0.9070587 0.02760612 0.8523209 0.9617965 0.001063919
 ## iATE 0.9262683 0.02369230 0.8792909 0.9732458 0.002393551</code></pre>
+<div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a>example<span class="sc">$</span>ics</span></code></pre></div>
+<pre><code>##   statistic     p.value 
+## -1.72035885  0.08831306</code></pre>
 </div>
 </div>
+</div>
+<div id="inverse-cluster-size-weighted-outcome-models-within-mrs" class="section level1">
+<h1>Inverse-cluster-size weighted outcome models within MRS</h1>
+<p>The optional <code>model_weights = &quot;inverse_cluster_size&quot;</code>
+changes how the working outcome model is fitted. It supports GEE, LMM,
+and GLMM. The default, <code>model_weights = &quot;none&quot;</code>, retains the
+fitting and prediction procedures used in version 0.1.2, including their
+original backends.</p>
+<p>With <code>&quot;none&quot;</code> or <code>&quot;inverse_cluster_size&quot;</code>, one
+fitted outcome model supplies counterfactual predictions for both cATE
+and iATE. The final MRS aggregation determines the target estimand. With
+<code>model_weights = &quot;estimand_specific&quot;</code>, two models are fitted
+using the same formula, method, family, data, and treatment
+probabilities: an inverse-cluster-size weighted model supplies the cATE
+predictions, and an unweighted model supplies the iATE predictions. This
+option is also available for GEE, LMM, and GLMM. The outcome itself is
+unchanged, and randomization probabilities in <code>trtprob</code>
+retain their original meaning.</p>
+<div id="fitting-weights-and-supported-models" class="section level2">
+<h2>Fitting weights and supported models</h2>
+<p>For a cluster with <span class="math inline">\(N_i\)</span> observed
+individuals, weighted GEE passes an individual fitting weight of <span class="math inline">\(1/N_i\)</span> to <code>geepack::geeglm()</code>.
+Supported family/link combinations are Gaussian identity, binomial
+logit, and Poisson log, with independence or exchangeable working
+correlation.</p>
+<p>Weighted LMM and GLMM use <code>WeMix::mix()</code> with a single
+cluster random intercept. The conditional weight for each individual is
+1, and the cluster weight is <span class="math inline">\(1/N_i\)</span>.
+The weighted criterion is</p>
+<p><span class="math display">\[
+\ell_w(\theta)=\sum_i\frac{1}{N_i}\log L_i(\theta),\qquad
+L_i(\theta)=\int\left\{\prod_j f(Y_{ij}\mid b_i;\theta)\right\}
+            \phi(b_i;0,\tau^2)\,db_i.
+\]</span></p>
+<p>Thus the cluster’s likelihood is integrated over its random intercept
+before weighting its log contribution. This is different from raising
+each conditional individual likelihood contribution to <span class="math inline">\(1/N_i\)</span> before integration.
+<code>MRStdCRT</code> constructs the two weight columns internally and
+uses the conditional-weight interface of <code>WeMix</code>.</p>
+<p>Weighted LMM uses a Gaussian identity working model. This working
+model can also be applied to numeric binary or count outcomes. Weighted
+GLMM supports Gaussian identity, binomial logit, and Poisson log; the
+Gaussian case uses the same weighted linear-model fit as LMM. Weighted
+binomial models require outcomes coded 0/1, and Poisson models require
+nonnegative integer outcomes. The cluster-summary GLM supports only
+<code>model_weights = &quot;none&quot;</code>.</p>
+<p>Cluster sizes are calculated from the current analysis data. A column
+named <code>N</code>, <code>Freq</code>, or <code>W1</code> is not
+required. No cluster-size main effect or treatment-by-cluster-size
+interaction is added to the outcome formula. The package retains its
+existing separation of individual covariates into within-cluster
+deviations and between-cluster means, and its handling of supported
+treatment interactions. Additional centering in <code>WeMix</code> is
+disabled. The weighted mixed-model path uses
+<code>max_iteration = 100</code> and <code>nQuad = 13</code>
+consistently for the full-data and jackknife fits. Gaussian models use
+the linear-model interface (<code>family = NULL</code>); numerical
+quadrature is used for nonlinear models. These fitting calculations are
+separate from the marginal-prediction approximations below. The weighted
+mixed-model criterion uses maximum likelihood. The default unweighted
+LMM retains its original REML fit. The <code>&quot;estimand_specific&quot;</code>
+option uses these same fitting procedures, so its LMM analysis combines
+a weighted maximum-likelihood fit for cATE with an unweighted REML fit
+for iATE.</p>
+<p>For nonlinear mixed models, a random-intercept variance near zero can
+cause a numerical failure in <code>WeMix</code>. Fits that cannot be
+verified stop the analysis; the package does not remove the random
+intercept or impose a positive variance floor. A valid Gaussian variance
+boundary is allowed.</p>
+<p>For the weighted path, necessary outcome and covariate data must be
+complete and finite. Backend failures, invalid parameter estimates, or
+invalid predictions stop the analysis. An error identifies the full-data
+fit or the deleted cluster in a jackknife refit. The analysis does not
+replace a failed weighted fit with an unweighted model or omit failed
+jackknife samples. With <code>&quot;estimand_specific&quot;</code>, each component
+retains its corresponding fitting procedure. The unweighted component
+retains the existing warnings and nonparametric fallback after a
+model-fitting error. The selected weighted cATE, unweighted iATE, and
+their difference must be finite in the full-data analysis and every
+deletion sample. An error in either component identifies the weighted or
+unweighted fit and its full-data or deleted-cluster context.</p>
+</div>
+<div id="marginal-predictions-and-inference" class="section level2">
+<h2>Marginal predictions and inference</h2>
+<p>For LMM and Gaussian identity GLMM, the counterfactual prediction is
+<span class="math inline">\(X_{ij}(a)^\mathsf{T}\widehat\beta\)</span>,
+without fitted random intercepts or BLUPs. For binomial-logit GLMM, the
+package retains the variance-matching approximation used in the original
+MRS implementation:</p>
+<p><span class="math display">\[
+p_{ij}(a)=\operatorname{expit}\left\{
+\frac{X_{ij}(a)^\mathsf{T}\widehat\beta}
+     {\sqrt{1+3\widehat\tau^2/\pi^2}}\right\}.
+\]</span></p>
+<p>Here <span class="math inline">\(\widehat\tau^2\)</span> is the
+fitted random-intercept variance, and <span class="math inline">\(\pi\)</span> is the mathematical constant. For
+Poisson-log GLMM, <span class="math inline">\(p_{ij}(a)=\exp\{X_{ij}(a)^\mathsf{T}\widehat\beta+\widehat\tau^2/2\}\)</span>.
+GEE uses response-scale predictions from the fitted marginal model.</p>
+<p>The predictions are averaged within each cluster to obtain <span class="math inline">\(\widehat\eta_i(a)\)</span>. With
+<code>&quot;none&quot;</code> or <code>&quot;inverse_cluster_size&quot;</code>, both
+estimands use the same augmented outcomes:</p>
+<p><span class="math display">\[
+R_i(a)=\widehat\eta_i(a)+\frac{I(A_i=a)}{\pi_i(a)}
+\{\overline Y_i-\widehat\eta_i(a)\},\qquad
+\widehat\mu_C(a)=\frac{1}{m}\sum_i R_i(a),\quad
+\widehat\mu_I(a)=\frac{\sum_i N_iR_i(a)}{\sum_i N_i}.
+\]</span></p>
+<p>With <code>&quot;estimand_specific&quot;</code>, let <span class="math inline">\(R_i^w(a)\)</span> and <span class="math inline">\(R_i^u(a)\)</span> denote the augmented outcomes
+from the weighted and unweighted models, respectively. The selected arm
+means are</p>
+<p><span class="math display">\[
+\widehat\mu_C^w(a)=\frac{1}{m}\sum_i R_i^w(a),\qquad
+\widehat\mu_I^u(a)=\frac{\sum_i N_iR_i^u(a)}{\sum_i N_i}.
+\]</span></p>
+<p>The residual correction is always retained. Risk differences, risk
+ratios, and odds ratios are constructed from these arm-specific marginal
+means. The package does not average individual or cluster-specific odds
+ratios.</p>
+<p>Every delete-one-cluster sample refits the selected model or models,
+including their correlation or variance parameters. For
+<code>&quot;estimand_specific&quot;</code>, both fits omit the same cluster. The
+jackknife variance is centered at the mean of the deleted-cluster
+estimates:</p>
+<p><span class="math display">\[
+\widehat V_{\mathrm{jack}}(\widehat\theta)
+=\frac{m-1}{m}\sum_i
+\{\widehat\theta_{-i}-\overline\theta_{(-)}\}^2.
+\]</span></p>
+<p>The ICS standard error uses the paired cATE-minus-iATE differences
+from the same deletions. For <code>&quot;estimand_specific&quot;</code>, these
+differences are <span class="math inline">\(D_{-i}=\widehat\theta_{C,-i}^{w}-\widehat\theta_{I,-i}^{u}\)</span>.
+Applying the same jackknife formula to <span class="math inline">\(D_{-i}\)</span> retains the covariance between the
+two estimates. The test statistic is the full-data difference <span class="math inline">\(\widehat\theta_C^w-\widehat\theta_I^u\)</span>
+divided by this paired standard error. Inference uses <span class="math inline">\(m-1\)</span> degrees of freedom. By default,
+confidence intervals and p-values are computed on the original RD/RR/OR
+scale. The optional log-scale procedure for RR and OR is described
+below; it leaves the paired ICS test unchanged. Weighted fitting is an
+additional working-model choice; it does not guarantee greater
+efficiency than the default.</p>
+</div>
+<div id="ordinary-weighted-mrs-examples" class="section level2">
+<h2>Ordinary weighted-MRS examples</h2>
+<p>The following trial has unequal cluster sizes, a cluster-level
+covariate, and an individual-level covariate. The formulas do not
+include cluster size or its interaction with treatment. No weight
+columns are needed.</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">68213</span>)</span>
+<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a>sizes <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="dv">18</span>, <span class="dv">25</span>, <span class="dv">33</span>), <span class="dv">4</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a>m <span class="ot">&lt;-</span> <span class="fu">length</span>(sizes)</span>
+<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a>trial <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a>  <span class="at">id =</span> <span class="fu">rep</span>(<span class="fu">seq_len</span>(m), sizes),</span>
+<span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a>  <span class="at">A =</span> <span class="fu">rep</span>(<span class="fu">rep</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>, <span class="at">length.out =</span> m), sizes)</span>
+<span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a>)</span>
+<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a>random_intercept <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="fu">rep</span>(<span class="fu">c</span>(<span class="sc">-</span><span class="fl">1.4</span>, <span class="sc">-</span><span class="fl">0.7</span>, <span class="dv">0</span>, <span class="fl">0.2</span>, <span class="fl">0.8</span>, <span class="fl">1.5</span>), <span class="at">each =</span> <span class="dv">2</span>),</span>
+<span id="cb16-9"><a href="#cb16-9" tabindex="-1"></a>                        sizes)</span>
+<span id="cb16-10"><a href="#cb16-10" tabindex="-1"></a>trial<span class="sc">$</span>H <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="fu">rnorm</span>(m, <span class="at">sd =</span> <span class="fl">0.5</span>), sizes)</span>
+<span id="cb16-11"><a href="#cb16-11" tabindex="-1"></a>trial<span class="sc">$</span>x <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="fu">rnorm</span>(m, <span class="at">sd =</span> <span class="fl">0.4</span>), sizes) <span class="sc">+</span> <span class="fu">rnorm</span>(<span class="fu">nrow</span>(trial), <span class="at">sd =</span> <span class="fl">0.7</span>)</span>
+<span id="cb16-12"><a href="#cb16-12" tabindex="-1"></a>trial<span class="sc">$</span>continuous <span class="ot">&lt;-</span> <span class="dv">3</span> <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> trial<span class="sc">$</span>A <span class="sc">+</span> <span class="fl">0.3</span> <span class="sc">*</span> trial<span class="sc">$</span>x <span class="sc">+</span> <span class="fl">0.2</span> <span class="sc">*</span> trial<span class="sc">$</span>H <span class="sc">+</span></span>
+<span id="cb16-13"><a href="#cb16-13" tabindex="-1"></a>  random_intercept <span class="sc">+</span> <span class="fu">rnorm</span>(<span class="fu">nrow</span>(trial), <span class="at">sd =</span> <span class="fl">0.8</span>)</span>
+<span id="cb16-14"><a href="#cb16-14" tabindex="-1"></a>trial<span class="sc">$</span>binary <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(</span>
+<span id="cb16-15"><a href="#cb16-15" tabindex="-1"></a>  <span class="fu">nrow</span>(trial), <span class="dv">1</span>,</span>
+<span id="cb16-16"><a href="#cb16-16" tabindex="-1"></a>  <span class="fu">plogis</span>(<span class="sc">-</span><span class="fl">0.2</span> <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> trial<span class="sc">$</span>A <span class="sc">+</span> <span class="fl">0.3</span> <span class="sc">*</span> trial<span class="sc">$</span>x <span class="sc">+</span> <span class="fl">0.2</span> <span class="sc">*</span> trial<span class="sc">$</span>H <span class="sc">+</span></span>
+<span id="cb16-17"><a href="#cb16-17" tabindex="-1"></a>           random_intercept)</span>
+<span id="cb16-18"><a href="#cb16-18" tabindex="-1"></a>)</span>
+<span id="cb16-19"><a href="#cb16-19" tabindex="-1"></a>trial<span class="sc">$</span>count <span class="ot">&lt;-</span> <span class="fu">rpois</span>(</span>
+<span id="cb16-20"><a href="#cb16-20" tabindex="-1"></a>  <span class="fu">nrow</span>(trial), <span class="fu">exp</span>(<span class="fl">0.2</span> <span class="sc">+</span> <span class="fl">0.3</span> <span class="sc">*</span> trial<span class="sc">$</span>A <span class="sc">+</span> <span class="fl">0.15</span> <span class="sc">*</span> trial<span class="sc">$</span>x <span class="sc">+</span> <span class="fl">0.1</span> <span class="sc">*</span> trial<span class="sc">$</span>H <span class="sc">+</span></span>
+<span id="cb16-21"><a href="#cb16-21" tabindex="-1"></a>                    <span class="fl">0.7</span> <span class="sc">*</span> random_intercept)</span>
+<span id="cb16-22"><a href="#cb16-22" tabindex="-1"></a>)</span></code></pre></div>
+<p>A Gaussian GEE working model with exchangeable correlation uses an
+individual fitting weight of <span class="math inline">\(1/N_i\)</span>:</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a>weighted_gee <span class="ot">&lt;-</span> <span class="fu">MRStdCRT_fit</span>(</span>
+<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a>  continuous <span class="sc">~</span> A <span class="sc">+</span> x <span class="sc">+</span> H, <span class="at">data =</span> trial, <span class="at">cluster =</span> <span class="st">&quot;id&quot;</span>, <span class="at">trt =</span> <span class="st">&quot;A&quot;</span>,</span>
+<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;GEE&quot;</span>, <span class="at">family =</span> <span class="fu">gaussian</span>(), <span class="at">corstr =</span> <span class="st">&quot;exchangeable&quot;</span>,</span>
+<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a>  <span class="at">scale =</span> <span class="st">&quot;RD&quot;</span>, <span class="at">model_weights =</span> <span class="st">&quot;inverse_cluster_size&quot;</span></span>
+<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a>)</span>
+<span id="cb17-6"><a href="#cb17-6" tabindex="-1"></a>weighted_gee<span class="sc">$</span>estimate</span></code></pre></div>
+<pre><code>##       Estimate Std. Error  CI lower CI upper   p-value
+## cATE 0.2913647  0.6599991 -1.161283 1.744013 0.6674305
+## iATE 0.3541473  0.7473106 -1.290672 1.998967 0.6448411</code></pre>
+<p>To use the weighted cATE together with the unweighted iATE, select
+<code>&quot;estimand_specific&quot;</code>. The following comparison uses the same
+trial and Gaussian GEE specification as above. The selected rows agree
+with the corresponding rows from the two separate analyses; the ICS test
+uses the paired differences from refitting both models.</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a>unweighted_gee <span class="ot">&lt;-</span> <span class="fu">MRStdCRT_fit</span>(</span>
+<span id="cb19-2"><a href="#cb19-2" tabindex="-1"></a>  continuous <span class="sc">~</span> A <span class="sc">+</span> x <span class="sc">+</span> H, <span class="at">data =</span> trial, <span class="at">cluster =</span> <span class="st">&quot;id&quot;</span>, <span class="at">trt =</span> <span class="st">&quot;A&quot;</span>,</span>
+<span id="cb19-3"><a href="#cb19-3" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;GEE&quot;</span>, <span class="at">family =</span> <span class="fu">gaussian</span>(), <span class="at">corstr =</span> <span class="st">&quot;exchangeable&quot;</span>,</span>
+<span id="cb19-4"><a href="#cb19-4" tabindex="-1"></a>  <span class="at">scale =</span> <span class="st">&quot;RD&quot;</span>, <span class="at">model_weights =</span> <span class="st">&quot;none&quot;</span></span>
+<span id="cb19-5"><a href="#cb19-5" tabindex="-1"></a>)</span>
+<span id="cb19-6"><a href="#cb19-6" tabindex="-1"></a>estimand_specific_gee <span class="ot">&lt;-</span> <span class="fu">MRStdCRT_fit</span>(</span>
+<span id="cb19-7"><a href="#cb19-7" tabindex="-1"></a>  continuous <span class="sc">~</span> A <span class="sc">+</span> x <span class="sc">+</span> H, <span class="at">data =</span> trial, <span class="at">cluster =</span> <span class="st">&quot;id&quot;</span>, <span class="at">trt =</span> <span class="st">&quot;A&quot;</span>,</span>
+<span id="cb19-8"><a href="#cb19-8" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;GEE&quot;</span>, <span class="at">family =</span> <span class="fu">gaussian</span>(), <span class="at">corstr =</span> <span class="st">&quot;exchangeable&quot;</span>,</span>
+<span id="cb19-9"><a href="#cb19-9" tabindex="-1"></a>  <span class="at">scale =</span> <span class="st">&quot;RD&quot;</span>, <span class="at">model_weights =</span> <span class="st">&quot;estimand_specific&quot;</span></span>
+<span id="cb19-10"><a href="#cb19-10" tabindex="-1"></a>)</span>
+<span id="cb19-11"><a href="#cb19-11" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb19-12"><a href="#cb19-12" tabindex="-1"></a>  <span class="fu">isTRUE</span>(<span class="fu">all.equal</span>(estimand_specific_gee<span class="sc">$</span>estimate[<span class="st">&quot;cATE&quot;</span>, ],</span>
+<span id="cb19-13"><a href="#cb19-13" tabindex="-1"></a>                   weighted_gee<span class="sc">$</span>estimate[<span class="st">&quot;cATE&quot;</span>, ])),</span>
+<span id="cb19-14"><a href="#cb19-14" tabindex="-1"></a>  <span class="fu">isTRUE</span>(<span class="fu">all.equal</span>(estimand_specific_gee<span class="sc">$</span>estimate[<span class="st">&quot;iATE&quot;</span>, ],</span>
+<span id="cb19-15"><a href="#cb19-15" tabindex="-1"></a>                   unweighted_gee<span class="sc">$</span>estimate[<span class="st">&quot;iATE&quot;</span>, ]))</span>
+<span id="cb19-16"><a href="#cb19-16" tabindex="-1"></a>)</span>
+<span id="cb19-17"><a href="#cb19-17" tabindex="-1"></a>estimand_specific_gee<span class="sc">$</span>estimate</span></code></pre></div>
+<pre><code>##       Estimate Std. Error  CI lower CI upper   p-value
+## cATE 0.2913647  0.6599991 -1.161283 1.744013 0.6674305
+## iATE 0.3873097  0.7609663 -1.287566 2.062185 0.6208265</code></pre>
+<div class="sourceCode" id="cb21"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" tabindex="-1"></a>estimand_specific_gee<span class="sc">$</span>ics</span></code></pre></div>
+<pre><code>##  statistic    p.value 
+## -0.4829920  0.6385709</code></pre>
+<p>For <span class="math inline">\(m\)</span> clusters, this option
+requires <span class="math inline">\(2(m+1)\)</span> outcome-model fits:
+two full-data fits and two fits for each deletion. It provides the
+combined estimates and their paired ICS test in one call; an efficiency
+improvement over the other fitting options is not guaranteed.</p>
+<p>A weighted LMM uses the same formula and a single cluster random
+intercept. Its predictions omit the fitted random effects:</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" tabindex="-1"></a>weighted_lmm <span class="ot">&lt;-</span> <span class="fu">MRStdCRT_fit</span>(</span>
+<span id="cb23-2"><a href="#cb23-2" tabindex="-1"></a>  continuous <span class="sc">~</span> A <span class="sc">+</span> x <span class="sc">+</span> H, <span class="at">data =</span> trial, <span class="at">cluster =</span> <span class="st">&quot;id&quot;</span>, <span class="at">trt =</span> <span class="st">&quot;A&quot;</span>,</span>
+<span id="cb23-3"><a href="#cb23-3" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;LMM&quot;</span>, <span class="at">family =</span> <span class="fu">gaussian</span>(), <span class="at">scale =</span> <span class="st">&quot;RD&quot;</span>,</span>
+<span id="cb23-4"><a href="#cb23-4" tabindex="-1"></a>  <span class="at">model_weights =</span> <span class="st">&quot;inverse_cluster_size&quot;</span></span>
+<span id="cb23-5"><a href="#cb23-5" tabindex="-1"></a>)</span>
+<span id="cb23-6"><a href="#cb23-6" tabindex="-1"></a>weighted_lmm<span class="sc">$</span>estimate</span></code></pre></div>
+<pre><code>##       Estimate Std. Error  CI lower CI upper   p-value
+## cATE 0.2914823  0.6599850 -1.161135 1.744100 0.6672988
+## iATE 0.3542419  0.7472853 -1.290522 1.999006 0.6447424</code></pre>
+<p>For a binary outcome, weighted GLMM combines the weighted fit with
+the marginal logit approximation described above:</p>
+<div class="sourceCode" id="cb25"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" tabindex="-1"></a>weighted_glmm <span class="ot">&lt;-</span> <span class="fu">MRStdCRT_fit</span>(</span>
+<span id="cb25-2"><a href="#cb25-2" tabindex="-1"></a>  binary <span class="sc">~</span> A <span class="sc">+</span> x <span class="sc">+</span> H, <span class="at">data =</span> trial, <span class="at">cluster =</span> <span class="st">&quot;id&quot;</span>, <span class="at">trt =</span> <span class="st">&quot;A&quot;</span>,</span>
+<span id="cb25-3"><a href="#cb25-3" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;GLMM&quot;</span>, <span class="at">family =</span> <span class="fu">binomial</span>(), <span class="at">scale =</span> <span class="st">&quot;OR&quot;</span>,</span>
+<span id="cb25-4"><a href="#cb25-4" tabindex="-1"></a>  <span class="at">model_weights =</span> <span class="st">&quot;inverse_cluster_size&quot;</span></span>
+<span id="cb25-5"><a href="#cb25-5" tabindex="-1"></a>)</span>
+<span id="cb25-6"><a href="#cb25-6" tabindex="-1"></a><span class="fu">summary</span>(weighted_glmm)</span></code></pre></div>
+<pre><code>## 
+## Model-robust Standardization
+## =========================================
+##   Method   : GLMM
+##   Family   : binomial (link = logit)
+##   Clusters : 12
+##   Scale    : Odds ratio
+##   Fitting  : inverse-cluster-size weighted outcome model
+## 
+## Estimates:
+##       Estimate Std. Error          95% CI p-value
+## c-ATE    0.993      0.478 (-0.059, 2.044)   0.988
+## i-ATE    1.010      0.541 (-0.181, 2.201)   0.986
+## 
+## Test for no informative cluster size:
+##   Statistic: -0.1140
+##   p-value  : 0.9113</code></pre>
+<p>For counts, the corresponding call uses
+<code>count ~ A + x + H</code>, <code>family = poisson()</code>, and,
+for example, <code>scale = &quot;RR&quot;</code>. Setting
+<code>method = &quot;GLMM&quot;, family = gaussian()</code> uses the weighted
+linear-model backend. For weighted GEE, all three supported families can
+be combined with either supported working correlation. A user-specified
+treatment interaction, such as <code>continuous ~ A * x + H</code>,
+remains available.</p>
+</div>
+<div id="optional-log-scale-inference-for-rr-and-or" class="section level2">
+<h2>Optional log-scale inference for RR and OR</h2>
+<p>A symmetric confidence interval on the ratio scale can have a
+negative lower endpoint. With <code>scale = &quot;RR&quot;</code> or
+<code>scale = &quot;OR&quot;</code>, <code>inference_scale = &quot;log&quot;</code>
+constructs the interval on the log scale and transforms its endpoints
+back. This option applies to all supported working-model methods and all
+three outcome-model weighting options. With
+<code>&quot;estimand_specific&quot;</code>, the log procedure uses the selected
+weighted cATE and unweighted iATE estimates from each paired deletion.
+The default, <code>inference_scale = &quot;original&quot;</code>, retains the
+original-scale inference.</p>
+<p>Let <span class="math inline">\(\widehat\theta\)</span> be the
+full-data RR or OR estimate for either cATE or iATE, and write <span class="math inline">\(z_{-i}=\log(\widehat\theta_{-i})\)</span> for its
+estimate after deleting cluster <span class="math inline">\(i\)</span>
+and refitting the model. The log-scale jackknife standard error is</p>
+<p><span class="math display">\[
+\widehat{\operatorname{SE}}_{\log}
+=\left\{\frac{m-1}{m}\sum_i(z_{-i}-\overline z_{(-)})^2\right\}^{1/2}.
+\]</span></p>
+<p>The reported confidence interval is</p>
+<p><span class="math display">\[
+\exp\left\{\log(\widehat\theta)\mathbin{\pm}
+t_{m-1,1-\alpha/2}\widehat{\operatorname{SE}}_{\log}\right\}.
+\]</span></p>
+<p>The two-sided p-value tests a ratio of 1, using <span class="math inline">\(\log(\widehat\theta)/\widehat{\operatorname{SE}}_{\log}\)</span>
+and a <span class="math inline">\(t_{m-1}\)</span> distribution. The
+original ratio estimate is retained; it is not replaced by an average of
+the deleted-cluster estimates. The log standard error is calculated
+directly from those estimates, rather than by dividing the
+original-scale standard error by the full-data estimate.</p>
+<p>The following example compares the two inference options for a
+weighted binomial GEE on the trial data above:</p>
+<div class="sourceCode" id="cb27"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" tabindex="-1"></a>ratio_original <span class="ot">&lt;-</span> <span class="fu">MRStdCRT_fit</span>(</span>
+<span id="cb27-2"><a href="#cb27-2" tabindex="-1"></a>  binary <span class="sc">~</span> A <span class="sc">+</span> x <span class="sc">+</span> H, <span class="at">data =</span> trial, <span class="at">cluster =</span> <span class="st">&quot;id&quot;</span>, <span class="at">trt =</span> <span class="st">&quot;A&quot;</span>,</span>
+<span id="cb27-3"><a href="#cb27-3" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;GEE&quot;</span>, <span class="at">family =</span> <span class="fu">binomial</span>(), <span class="at">corstr =</span> <span class="st">&quot;independence&quot;</span>,</span>
+<span id="cb27-4"><a href="#cb27-4" tabindex="-1"></a>  <span class="at">scale =</span> <span class="st">&quot;OR&quot;</span>, <span class="at">model_weights =</span> <span class="st">&quot;inverse_cluster_size&quot;</span></span>
+<span id="cb27-5"><a href="#cb27-5" tabindex="-1"></a>)</span>
+<span id="cb27-6"><a href="#cb27-6" tabindex="-1"></a>ratio_log <span class="ot">&lt;-</span> <span class="fu">MRStdCRT_fit</span>(</span>
+<span id="cb27-7"><a href="#cb27-7" tabindex="-1"></a>  binary <span class="sc">~</span> A <span class="sc">+</span> x <span class="sc">+</span> H, <span class="at">data =</span> trial, <span class="at">cluster =</span> <span class="st">&quot;id&quot;</span>, <span class="at">trt =</span> <span class="st">&quot;A&quot;</span>,</span>
+<span id="cb27-8"><a href="#cb27-8" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;GEE&quot;</span>, <span class="at">family =</span> <span class="fu">binomial</span>(), <span class="at">corstr =</span> <span class="st">&quot;independence&quot;</span>,</span>
+<span id="cb27-9"><a href="#cb27-9" tabindex="-1"></a>  <span class="at">scale =</span> <span class="st">&quot;OR&quot;</span>, <span class="at">model_weights =</span> <span class="st">&quot;inverse_cluster_size&quot;</span>,</span>
+<span id="cb27-10"><a href="#cb27-10" tabindex="-1"></a>  <span class="at">inference_scale =</span> <span class="st">&quot;log&quot;</span></span>
+<span id="cb27-11"><a href="#cb27-11" tabindex="-1"></a>)</span>
+<span id="cb27-12"><a href="#cb27-12" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb27-13"><a href="#cb27-13" tabindex="-1"></a>  <span class="fu">identical</span>(ratio_original<span class="sc">$</span>estimate[, <span class="fu">c</span>(<span class="st">&quot;Estimate&quot;</span>, <span class="st">&quot;Std. Error&quot;</span>)],</span>
+<span id="cb27-14"><a href="#cb27-14" tabindex="-1"></a>            ratio_log<span class="sc">$</span>estimate[, <span class="fu">c</span>(<span class="st">&quot;Estimate&quot;</span>, <span class="st">&quot;Std. Error&quot;</span>)]),</span>
+<span id="cb27-15"><a href="#cb27-15" tabindex="-1"></a>  <span class="fu">identical</span>(ratio_original<span class="sc">$</span>ics, ratio_log<span class="sc">$</span>ics)</span>
+<span id="cb27-16"><a href="#cb27-16" tabindex="-1"></a>)</span>
+<span id="cb27-17"><a href="#cb27-17" tabindex="-1"></a>ratio_original<span class="sc">$</span>estimate</span></code></pre></div>
+<pre><code>##      Estimate Std. Error    CI lower CI upper   p-value
+## cATE 1.015401  0.4875374 -0.05766194 2.088463 0.9753659
+## iATE 1.029895  0.5435848 -0.16652675 2.226317 0.9571274</code></pre>
+<div class="sourceCode" id="cb29"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" tabindex="-1"></a><span class="fu">summary</span>(ratio_log)</span></code></pre></div>
+<pre><code>## 
+## Model-robust Standardization
+## =========================================
+##   Method   : GEE
+##   Family   : binomial (link = logit)
+##   Clusters : 12
+##   Scale    : Odds ratio
+##   Fitting  : inverse-cluster-size weighted outcome model
+##   Inference: log scale for CI and p-value; SE shown on original scale
+## 
+## Estimates:
+##       Estimate Std. Error         95% CI p-value
+## c-ATE    1.015      0.488 (0.364, 2.833)   0.974
+## i-ATE    1.030      0.544 (0.327, 3.248)   0.956
+## 
+## Test for no informative cluster size:
+##   Statistic: -0.0946
+##   p-value  : 0.9263</code></pre>
+<div class="sourceCode" id="cb31"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" tabindex="-1"></a>ratio_log<span class="sc">$</span>log_se</span></code></pre></div>
+<pre><code>##      cATE      iATE 
+## 0.4662255 0.5217847</code></pre>
+<p>The <code>Std. Error</code> column of <code>estimate</code> and the
+SE printed by <code>summary()</code> remain on the original ratio scale.
+The separate <code>log_se</code> vector contains the log-scale standard
+errors for cATE and iATE when log inference is selected.
+<code>summary()</code> identifies this distinction: its confidence
+intervals and p-values use the log-scale procedure, while its estimates
+and displayed standard errors remain on the ratio scale. The paired ICS
+test continues to use the original-scale cATE-minus-iATE difference and
+its paired jackknife standard error.</p>
+<p>Log inference requires valid marginal means for each reported
+estimand in the full-data fit and every deleted-cluster fit. With
+<code>&quot;estimand_specific&quot;</code>, these are the weighted cATE arm means
+and unweighted iATE arm means. For OR, both arm means must be strictly
+between 0 and 1. For RR, both must be positive; for an observed binary
+outcome, they must also be at most 1. The outcome is treated as binary
+when all full-data values are 0/1; this classification is retained in
+every deletion sample. Ratios must be positive and finite. The analysis
+stops if these conditions fail, if the log-scale standard error is not
+positive and finite, or if the exponentiated interval cannot be
+represented with positive, finite endpoints. It does not truncate arm
+means or ratios, add small constants, or discard jackknife samples. The
+existing model-fitting procedures are unchanged. In particular, log
+inference cannot repair invalid marginal means caused by a working model
+or by the MRS residual correction. Positive confidence limits do not
+guarantee improved small-sample coverage.</p>
+</div>
+<div id="a-specific-gee-comparison-with-cluster-size-saturated-g-computation" class="section level2">
+<h2>A specific GEE comparison with cluster-size saturated
+g-computation</h2>
+<p>Lee, Harhay, and Li (2026) discuss models with a continuous
+cluster-size main effect and treatment-by-cluster-size interaction.
+Under suitable GEE conditions, using the same weighted fit and a common
+randomization probability, the cATE MRS residual correction vanishes and
+cATE agrees with g-computation. This is an additional property of these
+particular models; it is not required to use weighted MRS.</p>
+<p>Here is a Gaussian identity example with exchangeable working
+correlation. Cluster size is explicitly included in the formula. The
+direct <code>geeglm()</code> call is only used to demonstrate the
+comparison.</p>
+<div class="sourceCode" id="cb33"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">20261013</span>)</span>
+<span id="cb33-2"><a href="#cb33-2" tabindex="-1"></a>cs_sizes <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="dv">12</span>, <span class="dv">20</span>, <span class="dv">32</span>, <span class="dv">48</span>), <span class="dv">6</span>)</span>
+<span id="cb33-3"><a href="#cb33-3" tabindex="-1"></a>cs_m <span class="ot">&lt;-</span> <span class="fu">length</span>(cs_sizes)</span>
+<span id="cb33-4"><a href="#cb33-4" tabindex="-1"></a>assignment <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">rep</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>, <span class="at">each =</span> cs_m <span class="sc">/</span> <span class="dv">2</span>))</span>
+<span id="cb33-5"><a href="#cb33-5" tabindex="-1"></a>cs_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb33-6"><a href="#cb33-6" tabindex="-1"></a>  <span class="at">id =</span> <span class="fu">rep</span>(<span class="fu">seq_len</span>(cs_m), cs_sizes), <span class="at">A =</span> <span class="fu">rep</span>(assignment, cs_sizes),</span>
+<span id="cb33-7"><a href="#cb33-7" tabindex="-1"></a>  <span class="at">size =</span> <span class="fu">rep</span>(cs_sizes, cs_sizes)</span>
+<span id="cb33-8"><a href="#cb33-8" tabindex="-1"></a>)</span>
+<span id="cb33-9"><a href="#cb33-9" tabindex="-1"></a>cs_data<span class="sc">$</span>y <span class="ot">&lt;-</span> <span class="dv">2</span> <span class="sc">+</span> <span class="fl">0.02</span> <span class="sc">*</span> cs_data<span class="sc">$</span>size <span class="sc">+</span></span>
+<span id="cb33-10"><a href="#cb33-10" tabindex="-1"></a>  cs_data<span class="sc">$</span>A <span class="sc">*</span> (<span class="fl">0.4</span> <span class="sc">+</span> <span class="fl">0.01</span> <span class="sc">*</span> cs_data<span class="sc">$</span>size) <span class="sc">+</span></span>
+<span id="cb33-11"><a href="#cb33-11" tabindex="-1"></a>  <span class="fu">rep</span>(<span class="fu">rnorm</span>(cs_m, <span class="at">sd =</span> <span class="fl">0.6</span>), cs_sizes) <span class="sc">+</span> <span class="fu">rnorm</span>(<span class="fu">nrow</span>(cs_data))</span>
+<span id="cb33-12"><a href="#cb33-12" tabindex="-1"></a></span>
+<span id="cb33-13"><a href="#cb33-13" tabindex="-1"></a>cs_mrs <span class="ot">&lt;-</span> <span class="fu">MRStdCRT_fit</span>(</span>
+<span id="cb33-14"><a href="#cb33-14" tabindex="-1"></a>  y <span class="sc">~</span> A <span class="sc">*</span> size, <span class="at">data =</span> cs_data, <span class="at">cluster =</span> <span class="st">&quot;id&quot;</span>, <span class="at">trt =</span> <span class="st">&quot;A&quot;</span>,</span>
+<span id="cb33-15"><a href="#cb33-15" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;GEE&quot;</span>, <span class="at">family =</span> <span class="fu">gaussian</span>(), <span class="at">corstr =</span> <span class="st">&quot;exchangeable&quot;</span>,</span>
+<span id="cb33-16"><a href="#cb33-16" tabindex="-1"></a>  <span class="at">scale =</span> <span class="st">&quot;RD&quot;</span>, <span class="at">model_weights =</span> <span class="st">&quot;inverse_cluster_size&quot;</span></span>
+<span id="cb33-17"><a href="#cb33-17" tabindex="-1"></a>)</span>
+<span id="cb33-18"><a href="#cb33-18" tabindex="-1"></a>cs_data<span class="sc">$</span>weight <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> cs_data<span class="sc">$</span>size</span>
+<span id="cb33-19"><a href="#cb33-19" tabindex="-1"></a>cs_model <span class="ot">&lt;-</span> geepack<span class="sc">::</span><span class="fu">geeglm</span>(</span>
+<span id="cb33-20"><a href="#cb33-20" tabindex="-1"></a>  y <span class="sc">~</span> A <span class="sc">*</span> size, <span class="at">data =</span> cs_data, <span class="at">id =</span> id, <span class="at">weights =</span> weight,</span>
+<span id="cb33-21"><a href="#cb33-21" tabindex="-1"></a>  <span class="at">family =</span> <span class="fu">gaussian</span>(), <span class="at">corstr =</span> <span class="st">&quot;exchangeable&quot;</span></span>
+<span id="cb33-22"><a href="#cb33-22" tabindex="-1"></a>)</span>
+<span id="cb33-23"><a href="#cb33-23" tabindex="-1"></a><span class="fu">stopifnot</span>(cs_model<span class="sc">$</span>geese<span class="sc">$</span>error <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb33-24"><a href="#cb33-24" tabindex="-1"></a>ybar <span class="ot">&lt;-</span> <span class="fu">tapply</span>(cs_data<span class="sc">$</span>y, cs_data<span class="sc">$</span>id, mean)</span>
+<span id="cb33-25"><a href="#cb33-25" tabindex="-1"></a>cluster_treatment <span class="ot">&lt;-</span> <span class="fu">tapply</span>(cs_data<span class="sc">$</span>A, cs_data<span class="sc">$</span>id, mean)</span>
+<span id="cb33-26"><a href="#cb33-26" tabindex="-1"></a>g_mean <span class="ot">&lt;-</span> correction <span class="ot">&lt;-</span> <span class="fu">numeric</span>(<span class="dv">2</span>)</span>
+<span id="cb33-27"><a href="#cb33-27" tabindex="-1"></a><span class="cf">for</span> (a <span class="cf">in</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>) {</span>
+<span id="cb33-28"><a href="#cb33-28" tabindex="-1"></a>  newdata <span class="ot">&lt;-</span> cs_data</span>
+<span id="cb33-29"><a href="#cb33-29" tabindex="-1"></a>  newdata<span class="sc">$</span>A <span class="ot">&lt;-</span> a</span>
+<span id="cb33-30"><a href="#cb33-30" tabindex="-1"></a>  eta <span class="ot">&lt;-</span> <span class="fu">tapply</span>(<span class="fu">predict</span>(cs_model, newdata, <span class="at">type =</span> <span class="st">&quot;response&quot;</span>),</span>
+<span id="cb33-31"><a href="#cb33-31" tabindex="-1"></a>                cs_data<span class="sc">$</span>id, mean)</span>
+<span id="cb33-32"><a href="#cb33-32" tabindex="-1"></a>  g_mean[a <span class="sc">+</span> <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">mean</span>(eta)</span>
+<span id="cb33-33"><a href="#cb33-33" tabindex="-1"></a>  correction[a <span class="sc">+</span> <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">mean</span>((cluster_treatment <span class="sc">==</span> a) <span class="sc">/</span> <span class="fl">0.5</span> <span class="sc">*</span> (ybar <span class="sc">-</span> eta))</span>
+<span id="cb33-34"><a href="#cb33-34" tabindex="-1"></a>}</span>
+<span id="cb33-35"><a href="#cb33-35" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">max</span>(<span class="fu">abs</span>(correction)) <span class="sc">&lt;</span> <span class="fl">1e-9</span>,</span>
+<span id="cb33-36"><a href="#cb33-36" tabindex="-1"></a>          <span class="fu">abs</span>(cs_mrs<span class="sc">$</span>estimate[<span class="dv">1</span>, <span class="st">&quot;Estimate&quot;</span>] <span class="sc">-</span> <span class="fu">diff</span>(g_mean)) <span class="sc">&lt;</span> <span class="fl">1e-9</span>)</span>
+<span id="cb33-37"><a href="#cb33-37" tabindex="-1"></a><span class="fu">rbind</span>(<span class="at">g_computation =</span> g_mean, <span class="at">residual_correction =</span> correction)</span></code></pre></div>
+<pre><code>##                             [,1]          [,2]
+## g_computation       2.866507e+00  3.408728e+00
+## residual_correction 1.048544e-16 -1.526557e-16</code></pre>
+<p>The analogous binomial-logit comparison is restricted here to
+cluster-level predictors and independence or exchangeable working
+correlation. These equivalence statements do not extend automatically to
+nonlinear exchangeable GEE with arbitrary individual covariates,
+cluster-varying treatment probabilities, or mixed models. The weighted
+iATE remains the MRS estimate calculated from the same weighted fit; no
+equality with an unweighted g-computation iATE is asserted.</p>
+</div>
+</div>
+<div id="references" class="section level1">
+<h1>References</h1>
+<p>Li F, Tong J, Fang X, Cheng C, Kahan BC, Wang B (2025). Model-Robust
+Standardization in Cluster-Randomized Trials. <em>Statistics in
+Medicine</em>, 44, e70270. <a href="https://doi.org/10.1002/sim.70270">doi:10.1002/sim.70270</a>.</p>
+<p>Lee KM, Harhay MO, Li F (2026). Saturation in G: simple &amp; robust
+causal inference in cluster randomized trials with informative cluster
+sizes. <em>arXiv preprint</em>, <a href="https://arxiv.org/abs/2608.28943">arXiv:2608.28943</a>.</p>
+<p>Bailey P, Webb B, Kelley C, Nguyen T, Huo H (2023). <em>WeMix:
+Weighted Mixed-Effects Models Using Multilevel Pseudo Maximum Likelihood
+Estimation</em>. R package version 4.0.3. <a href="https://doi.org/10.32614/CRAN.package.WeMix">doi:10.32614/CRAN.package.WeMix</a>.</p>
 </div>
 
 

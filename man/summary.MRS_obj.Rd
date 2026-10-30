@@ -16,11 +16,16 @@
 Invisibly returns the original \code{MRS_obj} object,
         after printing:
   \itemize{
-    \item Fitting \code{method} and \code{family},
-    \item Number of clusters and cluster sizes,
+    \item Fitting \code{method} and \code{family}, with the weighting
+          option and the estimand-specific assignments when selected,
+    \item Number of clusters; per-cluster sizes are available in \code{object$N},
     \item A four-column table (Estimate, SE, CI, p-value) with rownames
           \code{c-ATE} and \code{i-ATE}. The confidence level is
-          \eqn{100(1-\alpha)\%}, using the \code{alpha} stored in the fit,
+          \eqn{100(1-\alpha)\%}, using the \code{alpha} stored in the fit.
+          SE is always on the original effect scale. With log inference,
+          CI and p-value use the log scale, with confidence limits
+          transformed back to the ratio scale; the log-scale SE is
+          available separately in \code{object$log_se},
     \item The NICS test statistic and p-value.
   }
 }
