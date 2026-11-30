@@ -340,7 +340,7 @@ mrs_point_estimate <- function(formula, data, cluster, trt, trtprob,
   model <- switch(method,
                   "GLM" = try(stats::glm(formulac, data = data_clus,family=family), silent = T),
                   "LMM" = try(nlme::lme(as.formula(formulai), random = ~ 1 | cluster, data = data1), silent = T),
-                  "GEE" = try(geepack::geeglm(as.formula(formulai), id = match(cluster, unique(cluster)), data = data1, corstr = corstr,family=family), silent=T),
+                  "GEE" = try(mrs_with_gee_compatibility(geepack::geeglm(as.formula(formulai), id = match(cluster, unique(cluster)), data = data1, corstr = corstr,family=family)), silent=T),
                   "GLMM" = try({
                     formula_re <- stats::update(formulai, . ~ . + (1 | cluster))
                     if (family$family == "gaussian" && family$link == "identity") {

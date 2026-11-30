@@ -1,7 +1,7 @@
 Package: MRStdCRT
 Type: Package
 Title: Model-Robust Standardization in Cluster-Randomized Trials
-Version: 0.1.3
+Version: 0.1.4
 Authors@R: c(
     person(given = "Jiaqi",    family = "Tong",  role = "aut"),
     person(given = "Changjun", family = "Li",    role = c("aut","cre"),
@@ -33,6 +33,6 @@ Author: Jiaqi Tong [aut],
   Fan Li [aut]
 Maintainer: Changjun Li <changjun.li@yale.edu>
 Config/roxygen2/version: 8.1.1
-Packaged: 2026-10-29 22:10:02 UTC; lichangjun
+Packaged: 2026-11-30 20:09:01 UTC; lichangjun
 Repository: CRAN
-Date/Publication: 2026-10-30 09:51:14 UTC
+Date/Publication: 2026-11-30 21:40:02 UTC

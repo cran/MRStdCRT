@@ -9,8 +9,8 @@ specific_unweighted_reference <- function(data, method, family, corstr,
                                                        intervention:between_x)
   mixed <- update(fixed, . ~ . + (1 | reference_id))
   model <- switch(method,
-    GEE = geepack::geeglm(fixed, d, id = reference_id,
-                        family = family, corstr = corstr),
+    GEE = reference_with_gee_compatibility(geepack::geeglm(
+      fixed, d, id = reference_id, family = family, corstr = corstr)),
     LMM = nlme::lme(fixed, random = ~ 1 | reference_id, data = d),
     GLMM = if (family$family == "gaussian")
       lme4::lmer(mixed, data = d, REML = FALSE) else

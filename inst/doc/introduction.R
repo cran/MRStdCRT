@@ -178,9 +178,22 @@ cs_mrs <- MRStdCRT_fit(
   scale = "RD", model_weights = "inverse_cluster_size"
 )
 cs_data$weight <- 1 / cs_data$size
-cs_model <- geepack::geeglm(
-  y ~ A * size, data = cs_data, id = id, weights = weight,
-  family = gaussian(), corstr = "exchangeable"
+cs_model <- withCallingHandlers(
+  geepack::geeglm(
+    y ~ A * size, data = cs_data, id = id, weights = weight,
+    family = gaussian(), corstr = "exchangeable"
+  ),
+  deprecatedWarning = function(w) {
+    call <- conditionCall(w)
+    if (identical(w$old,
+                  "passing a bare name as 'component' to model.extract()") &&
+        is.call(call) && length(call) == 3L &&
+        identical(call[[1L]], quote(model.extract)) &&
+        is.symbol(call[[3L]]) &&
+        as.character(call[[3L]]) %in% c("id", "waves")) {
+      invokeRestart("muffleWarning")
+    }
+  }
 )
 stopifnot(cs_model$geese$error == 0)
 ybar <- tapply(cs_data$y, cs_data$id, mean)

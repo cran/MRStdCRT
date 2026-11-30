@@ -49,9 +49,10 @@ mrs_weighted_gee_predictions <- function(formula, data, family, corstr) {
   observation_weights <- 1 / data$N
   environment(formula) <- environment()
   model <- withCallingHandlers(
-    geepack::geeglm(formula, data = data, id = gee_id, family = family,
-                   corstr = corstr, weights = observation_weights,
-                   na.action = stats::na.fail),
+    mrs_with_gee_compatibility(geepack::geeglm(
+      formula, data = data, id = gee_id, family = family,
+      corstr = corstr, weights = observation_weights,
+      na.action = stats::na.fail)),
     warning = function(w) {
       # The binomial initializer treats fractional sampling weights as counts.
       if (family$family == "binomial" &&

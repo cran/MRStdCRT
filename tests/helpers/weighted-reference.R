@@ -1,3 +1,6 @@
+reference_with_gee_compatibility <-
+  getFromNamespace("mrs_with_gee_compatibility", "MRStdCRT")
+
 weighted_fixture <- function(seed = 68213L, sizes = rep(c(18L, 25L, 33L), 4L)) {
   set.seed(seed)
   m <- length(sizes)
@@ -38,8 +41,9 @@ reference_fitting <- function(data, method = "GEE", family = gaussian(),
                                                        intervention:between_x)
   if (method == "GEE") {
     fit <- withCallingHandlers(
-      geepack::geeglm(fixed, d, id = reference_id, family = family,
-                     corstr = corstr, weights = reference_cluster_weight),
+      reference_with_gee_compatibility(geepack::geeglm(
+        fixed, d, id = reference_id, family = family,
+        corstr = corstr, weights = reference_cluster_weight)),
       warning = function(w) {
         if (family$family == "binomial" && identical(conditionMessage(w),
             gettextf("non-integer #successes in a %s glm!", "binomial",
@@ -230,9 +234,10 @@ reference_cs_gee <- function(data, family, corstr = "exchangeable") {
   data$reference_id <- as.integer(factor(data$cluster))
   data$reference_probability <- 0.5
   model <- withCallingHandlers(
-    geepack::geeglm(outcome ~ intervention * Freq, data = data,
+    reference_with_gee_compatibility(geepack::geeglm(
+      outcome ~ intervention * Freq, data = data,
       id = reference_id, weights = reference_weight, family = family,
-      corstr = corstr), warning = function(w) {
+      corstr = corstr)), warning = function(w) {
         if (family$family == "binomial" && identical(conditionMessage(w),
             gettextf("non-integer #successes in a %s glm!", "binomial",
                      domain = "R-stats"))) invokeRestart("muffleWarning")

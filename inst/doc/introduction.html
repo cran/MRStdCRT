@@ -1009,7 +1009,9 @@ particular models; it is not required to use weighted MRS.</p>
 <p>Here is a Gaussian identity example with exchangeable working
 correlation. Cluster size is explicitly included in the formula. The
 direct <code>geeglm()</code> call is only used to demonstrate the
-comparison.</p>
+comparison. The handler accommodates the component-extraction
+deprecation in geepack 1.3.13 under R 4.7; other fitting warnings are
+retained.</p>
 <div class="sourceCode" id="cb33"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">20261013</span>)</span>
 <span id="cb33-2"><a href="#cb33-2" tabindex="-1"></a>cs_sizes <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="dv">12</span>, <span class="dv">20</span>, <span class="dv">32</span>, <span class="dv">48</span>), <span class="dv">6</span>)</span>
 <span id="cb33-3"><a href="#cb33-3" tabindex="-1"></a>cs_m <span class="ot">&lt;-</span> <span class="fu">length</span>(cs_sizes)</span>
@@ -1028,25 +1030,38 @@ comparison.</p>
 <span id="cb33-16"><a href="#cb33-16" tabindex="-1"></a>  <span class="at">scale =</span> <span class="st">&quot;RD&quot;</span>, <span class="at">model_weights =</span> <span class="st">&quot;inverse_cluster_size&quot;</span></span>
 <span id="cb33-17"><a href="#cb33-17" tabindex="-1"></a>)</span>
 <span id="cb33-18"><a href="#cb33-18" tabindex="-1"></a>cs_data<span class="sc">$</span>weight <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> cs_data<span class="sc">$</span>size</span>
-<span id="cb33-19"><a href="#cb33-19" tabindex="-1"></a>cs_model <span class="ot">&lt;-</span> geepack<span class="sc">::</span><span class="fu">geeglm</span>(</span>
-<span id="cb33-20"><a href="#cb33-20" tabindex="-1"></a>  y <span class="sc">~</span> A <span class="sc">*</span> size, <span class="at">data =</span> cs_data, <span class="at">id =</span> id, <span class="at">weights =</span> weight,</span>
-<span id="cb33-21"><a href="#cb33-21" tabindex="-1"></a>  <span class="at">family =</span> <span class="fu">gaussian</span>(), <span class="at">corstr =</span> <span class="st">&quot;exchangeable&quot;</span></span>
-<span id="cb33-22"><a href="#cb33-22" tabindex="-1"></a>)</span>
-<span id="cb33-23"><a href="#cb33-23" tabindex="-1"></a><span class="fu">stopifnot</span>(cs_model<span class="sc">$</span>geese<span class="sc">$</span>error <span class="sc">==</span> <span class="dv">0</span>)</span>
-<span id="cb33-24"><a href="#cb33-24" tabindex="-1"></a>ybar <span class="ot">&lt;-</span> <span class="fu">tapply</span>(cs_data<span class="sc">$</span>y, cs_data<span class="sc">$</span>id, mean)</span>
-<span id="cb33-25"><a href="#cb33-25" tabindex="-1"></a>cluster_treatment <span class="ot">&lt;-</span> <span class="fu">tapply</span>(cs_data<span class="sc">$</span>A, cs_data<span class="sc">$</span>id, mean)</span>
-<span id="cb33-26"><a href="#cb33-26" tabindex="-1"></a>g_mean <span class="ot">&lt;-</span> correction <span class="ot">&lt;-</span> <span class="fu">numeric</span>(<span class="dv">2</span>)</span>
-<span id="cb33-27"><a href="#cb33-27" tabindex="-1"></a><span class="cf">for</span> (a <span class="cf">in</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>) {</span>
-<span id="cb33-28"><a href="#cb33-28" tabindex="-1"></a>  newdata <span class="ot">&lt;-</span> cs_data</span>
-<span id="cb33-29"><a href="#cb33-29" tabindex="-1"></a>  newdata<span class="sc">$</span>A <span class="ot">&lt;-</span> a</span>
-<span id="cb33-30"><a href="#cb33-30" tabindex="-1"></a>  eta <span class="ot">&lt;-</span> <span class="fu">tapply</span>(<span class="fu">predict</span>(cs_model, newdata, <span class="at">type =</span> <span class="st">&quot;response&quot;</span>),</span>
-<span id="cb33-31"><a href="#cb33-31" tabindex="-1"></a>                cs_data<span class="sc">$</span>id, mean)</span>
-<span id="cb33-32"><a href="#cb33-32" tabindex="-1"></a>  g_mean[a <span class="sc">+</span> <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">mean</span>(eta)</span>
-<span id="cb33-33"><a href="#cb33-33" tabindex="-1"></a>  correction[a <span class="sc">+</span> <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">mean</span>((cluster_treatment <span class="sc">==</span> a) <span class="sc">/</span> <span class="fl">0.5</span> <span class="sc">*</span> (ybar <span class="sc">-</span> eta))</span>
-<span id="cb33-34"><a href="#cb33-34" tabindex="-1"></a>}</span>
-<span id="cb33-35"><a href="#cb33-35" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">max</span>(<span class="fu">abs</span>(correction)) <span class="sc">&lt;</span> <span class="fl">1e-9</span>,</span>
-<span id="cb33-36"><a href="#cb33-36" tabindex="-1"></a>          <span class="fu">abs</span>(cs_mrs<span class="sc">$</span>estimate[<span class="dv">1</span>, <span class="st">&quot;Estimate&quot;</span>] <span class="sc">-</span> <span class="fu">diff</span>(g_mean)) <span class="sc">&lt;</span> <span class="fl">1e-9</span>)</span>
-<span id="cb33-37"><a href="#cb33-37" tabindex="-1"></a><span class="fu">rbind</span>(<span class="at">g_computation =</span> g_mean, <span class="at">residual_correction =</span> correction)</span></code></pre></div>
+<span id="cb33-19"><a href="#cb33-19" tabindex="-1"></a>cs_model <span class="ot">&lt;-</span> <span class="fu">withCallingHandlers</span>(</span>
+<span id="cb33-20"><a href="#cb33-20" tabindex="-1"></a>  geepack<span class="sc">::</span><span class="fu">geeglm</span>(</span>
+<span id="cb33-21"><a href="#cb33-21" tabindex="-1"></a>    y <span class="sc">~</span> A <span class="sc">*</span> size, <span class="at">data =</span> cs_data, <span class="at">id =</span> id, <span class="at">weights =</span> weight,</span>
+<span id="cb33-22"><a href="#cb33-22" tabindex="-1"></a>    <span class="at">family =</span> <span class="fu">gaussian</span>(), <span class="at">corstr =</span> <span class="st">&quot;exchangeable&quot;</span></span>
+<span id="cb33-23"><a href="#cb33-23" tabindex="-1"></a>  ),</span>
+<span id="cb33-24"><a href="#cb33-24" tabindex="-1"></a>  <span class="at">deprecatedWarning =</span> <span class="cf">function</span>(w) {</span>
+<span id="cb33-25"><a href="#cb33-25" tabindex="-1"></a>    call <span class="ot">&lt;-</span> <span class="fu">conditionCall</span>(w)</span>
+<span id="cb33-26"><a href="#cb33-26" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">identical</span>(w<span class="sc">$</span>old,</span>
+<span id="cb33-27"><a href="#cb33-27" tabindex="-1"></a>                  <span class="st">&quot;passing a bare name as &#39;component&#39; to model.extract()&quot;</span>) <span class="sc">&amp;&amp;</span></span>
+<span id="cb33-28"><a href="#cb33-28" tabindex="-1"></a>        <span class="fu">is.call</span>(call) <span class="sc">&amp;&amp;</span> <span class="fu">length</span>(call) <span class="sc">==</span> <span class="dv">3</span><span class="dt">L</span> <span class="sc">&amp;&amp;</span></span>
+<span id="cb33-29"><a href="#cb33-29" tabindex="-1"></a>        <span class="fu">identical</span>(call[[<span class="dv">1</span><span class="dt">L</span>]], <span class="fu">quote</span>(model.extract)) <span class="sc">&amp;&amp;</span></span>
+<span id="cb33-30"><a href="#cb33-30" tabindex="-1"></a>        <span class="fu">is.symbol</span>(call[[<span class="dv">3</span><span class="dt">L</span>]]) <span class="sc">&amp;&amp;</span></span>
+<span id="cb33-31"><a href="#cb33-31" tabindex="-1"></a>        <span class="fu">as.character</span>(call[[<span class="dv">3</span><span class="dt">L</span>]]) <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">&quot;id&quot;</span>, <span class="st">&quot;waves&quot;</span>)) {</span>
+<span id="cb33-32"><a href="#cb33-32" tabindex="-1"></a>      <span class="fu">invokeRestart</span>(<span class="st">&quot;muffleWarning&quot;</span>)</span>
+<span id="cb33-33"><a href="#cb33-33" tabindex="-1"></a>    }</span>
+<span id="cb33-34"><a href="#cb33-34" tabindex="-1"></a>  }</span>
+<span id="cb33-35"><a href="#cb33-35" tabindex="-1"></a>)</span>
+<span id="cb33-36"><a href="#cb33-36" tabindex="-1"></a><span class="fu">stopifnot</span>(cs_model<span class="sc">$</span>geese<span class="sc">$</span>error <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb33-37"><a href="#cb33-37" tabindex="-1"></a>ybar <span class="ot">&lt;-</span> <span class="fu">tapply</span>(cs_data<span class="sc">$</span>y, cs_data<span class="sc">$</span>id, mean)</span>
+<span id="cb33-38"><a href="#cb33-38" tabindex="-1"></a>cluster_treatment <span class="ot">&lt;-</span> <span class="fu">tapply</span>(cs_data<span class="sc">$</span>A, cs_data<span class="sc">$</span>id, mean)</span>
+<span id="cb33-39"><a href="#cb33-39" tabindex="-1"></a>g_mean <span class="ot">&lt;-</span> correction <span class="ot">&lt;-</span> <span class="fu">numeric</span>(<span class="dv">2</span>)</span>
+<span id="cb33-40"><a href="#cb33-40" tabindex="-1"></a><span class="cf">for</span> (a <span class="cf">in</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>) {</span>
+<span id="cb33-41"><a href="#cb33-41" tabindex="-1"></a>  newdata <span class="ot">&lt;-</span> cs_data</span>
+<span id="cb33-42"><a href="#cb33-42" tabindex="-1"></a>  newdata<span class="sc">$</span>A <span class="ot">&lt;-</span> a</span>
+<span id="cb33-43"><a href="#cb33-43" tabindex="-1"></a>  eta <span class="ot">&lt;-</span> <span class="fu">tapply</span>(<span class="fu">predict</span>(cs_model, newdata, <span class="at">type =</span> <span class="st">&quot;response&quot;</span>),</span>
+<span id="cb33-44"><a href="#cb33-44" tabindex="-1"></a>                cs_data<span class="sc">$</span>id, mean)</span>
+<span id="cb33-45"><a href="#cb33-45" tabindex="-1"></a>  g_mean[a <span class="sc">+</span> <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">mean</span>(eta)</span>
+<span id="cb33-46"><a href="#cb33-46" tabindex="-1"></a>  correction[a <span class="sc">+</span> <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">mean</span>((cluster_treatment <span class="sc">==</span> a) <span class="sc">/</span> <span class="fl">0.5</span> <span class="sc">*</span> (ybar <span class="sc">-</span> eta))</span>
+<span id="cb33-47"><a href="#cb33-47" tabindex="-1"></a>}</span>
+<span id="cb33-48"><a href="#cb33-48" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">max</span>(<span class="fu">abs</span>(correction)) <span class="sc">&lt;</span> <span class="fl">1e-9</span>,</span>
+<span id="cb33-49"><a href="#cb33-49" tabindex="-1"></a>          <span class="fu">abs</span>(cs_mrs<span class="sc">$</span>estimate[<span class="dv">1</span>, <span class="st">&quot;Estimate&quot;</span>] <span class="sc">-</span> <span class="fu">diff</span>(g_mean)) <span class="sc">&lt;</span> <span class="fl">1e-9</span>)</span>
+<span id="cb33-50"><a href="#cb33-50" tabindex="-1"></a><span class="fu">rbind</span>(<span class="at">g_computation =</span> g_mean, <span class="at">residual_correction =</span> correction)</span></code></pre></div>
 <pre><code>##                             [,1]          [,2]
 ## g_computation       2.866507e+00  3.408728e+00
 ## residual_correction 1.048544e-16 -1.526557e-16</code></pre>
